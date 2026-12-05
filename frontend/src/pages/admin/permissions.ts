@@ -1,14 +1,12 @@
 import type { Permission } from '../../types'
 
 interface PermissionGroup {
-  id: 'posts' | 'admin'
   name: string
   options: { id: Permission; label: string; description: string }[]
 }
 
 export const permissionGroups: PermissionGroup[] = [
   {
-    id: 'posts',
     name: 'Posts',
     options: [
       { id: 'publish', label: 'Write posts', description: 'Create posts in the feed.' },
@@ -17,7 +15,6 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
-    id: 'admin',
     name: 'Admin',
     options: [
       { id: 'moderate_posts', label: 'Moderate posts', description: 'Delete posts and replies from members below you in the role hierarchy.' },

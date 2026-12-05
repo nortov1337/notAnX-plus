@@ -16,7 +16,7 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
 }) {
   const { account } = useSession()
   const [name, setName] = useState(role?.name ?? '')
-  const [color, setColor] = useState(role?.color ?? '#a98dff')
+  const [color, setColor] = useState(role?.color ?? '#8aaad7')
   const [permissions, setPermissions] = useState<Permission[]>(role?.permissions ?? [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,9 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
   const dirty = !role || name !== role.name || color !== role.color
     || permissions.length !== role.permissions.length
     || permissions.some((permission) => !role.permissions.includes(permission))
-  const canSavePermissions = permissions.every((permission) => account?.permissions.includes(permission))
+  const canSavePermissions = permissions.every((permission) =>
+    account?.permissions.includes(permission) || role?.permissions.includes(permission),
+  )
 
   async function run(action: () => Promise<void>) {
     if (busy) return
@@ -67,7 +69,7 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
             {role?.is_owner ? 'Owner has all permissions and is assigned from the command line.' : 'This role is read-only.'}
           </p>
         )}
-        {role?.is_default && <p className="muted">The default role applies to all members.</p>}
+        {role?.is_default && <p className="muted">Every member inherits these permissions. Only the owner can edit this role.</p>}
       </div>
       <section className="role-properties">
         <label>Name
@@ -80,12 +82,12 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
           </span>
         </label>
       </section>
-      {permissionGroups.filter((group) => !role?.is_default || group.id === 'posts').map((group) => (
-        <fieldset className="permissions" key={group.id}>
+      {permissionGroups.map((group) => (
+        <fieldset className="permissions" key={group.name}>
           <legend>{group.name}</legend>
           {group.options.map((option) => {
             const checked = permissions.includes(option.id)
-            const grantable = account?.permissions.includes(option.id)
+            const grantable = account?.permissions.includes(option.id) || role?.permissions.includes(option.id)
             return (
               <label className="permission" key={option.id}>
                 <span><strong>{option.label}</strong><small>{option.description}</small></span>
@@ -103,7 +105,7 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
         </fieldset>
       ))}
       <Failure error={error} />
-      {canEdit && !canSavePermissions && <p className="muted">Remove any permissions you do not have before saving this role.</p>}
+      {canEdit && !canSavePermissions && <p className="muted">You can only add permissions you already have.</p>}
       {canEdit && (
         <div className="form-actions role-actions">
           <button className="button primary" disabled={!dirty || busy || !name.trim() || !canSavePermissions}>

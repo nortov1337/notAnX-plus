@@ -15,8 +15,14 @@ Limit = Annotated[int, Query(ge=1, le=50)]
 
 
 @router.get("/posts")
-def feed(db: Db, access: Viewer, before: Id | None = None, limit: Limit = 20) -> Page[PostView]:
-    return Posts(db, access).page(before, limit)
+def feed(
+    db: Db,
+    access: Viewer,
+    before: Id | None = None,
+    limit: Limit = 20,
+    q: Annotated[str, Query(max_length=280)] = "",
+) -> Page[PostView]:
+    return Posts(db, access).page(before, limit, search=q.strip().casefold())
 
 
 @router.get("/users/{username}/posts")

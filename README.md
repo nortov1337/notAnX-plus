@@ -30,7 +30,7 @@ Push-Location backend
 Pop-Location
 ```
 
-Sign in with this account and open **Admin**.
+Sign in with this account and open **Admin** from the account menu.
 
 - **Overview** shows community totals, daily registrations and content activity, active authors, and popular posts. Export the selected activity range as a CSV with UTC dates.
 - **Roles** lets you create, reorder, and delete roles and configure their colors and permissions.

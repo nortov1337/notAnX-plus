@@ -11,7 +11,8 @@ import { OverviewPage } from './pages/admin/overview'
 import { ReportsPage } from './pages/admin/reports'
 import { RolesPage } from './pages/admin/roles'
 import { AuthPage } from './pages/auth'
-import { Feed, People, Profile, Thread } from './pages/social'
+import { SettingsPage } from './pages/settings'
+import { Feed, Profile, Thread } from './pages/social'
 import { SessionProvider } from './session'
 import './styles/base.css'
 import './styles/social.css'
@@ -24,8 +25,8 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<Layout />}>
           <Route index element={<Feed />} />
           <Route path="posts/:id" element={<Thread />} />
-          <Route path="people" element={<People />} />
           <Route path="u/:username" element={<Profile />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="login" element={<AuthPage key="login" />} />
           <Route path="register" element={<AuthPage key="register" register />} />
           <Route path="admin" element={<AdminFrame />}>

@@ -229,6 +229,10 @@ def test_roles_respect_hierarchy_and_grant_limits(clients):
     assert lead.patch(f"/api/admin/roles/{everyone['id']}", json=patch).status_code == 403
     assert owner.patch(f"/api/admin/roles/{everyone['id']}", json=patch).status_code == 200
     assert owner.delete(f"/api/admin/roles/{everyone['id']}").status_code == 403
+    lower_path = f"/api/admin/roles/{lower['id']}"
+    lower_details = {"name": "Member", "color": "#bbbbbb", "permissions": ["publish"]}
+    assert lead.patch(lower_path, json=lower_details).status_code == 200
+    assert lead.patch(lower_path, json={**lower_details, "permissions": ["publish", "like"]}).status_code == 403
     assert create_post(member, "Role restores publishing")
     assert owner.delete(f"/api/admin/roles/{lower['id']}").status_code == 204
     assert member.post("/api/posts", json={"text": "No permission"}).status_code == 403
@@ -241,6 +245,46 @@ def test_roles_respect_hierarchy_and_grant_limits(clients):
     assert owner.patch(f"/api/admin/roles/{everyone['id']}", json={**patch, "permissions": ["publish"]}).is_success
     theirs = create_post(member, "Member's post")
     assert lead.delete(f"/api/posts/{theirs['id']}").status_code == 204
+
+
+def test_feed_search_matches_post_text_across_pages(clients):
+    owner, new_client = clients
+    first = create_post(owner, "Отчёт по проекту")
+    unrelated = create_post(owner, "Другой пост")
+    create_post(owner, "ОТЧЁТ в ответе", unrelated["id"])
+    second = create_post(owner, "ОТЧЁТ готов на 100%")
+    deleted = create_post(owner, "Удалённый отчёт")
+    assert owner.delete(f"/api/posts/{deleted['id']}").status_code == 204
+
+    guest = new_client()
+    query = {"q": " оТчЁт ", "limit": 1}
+    page = guest.get("/api/posts", params=query).json()
+    assert [post["id"] for post in page["items"]] == [second["id"]]
+    following = guest.get("/api/posts", params={**query, "before": page["next_cursor"]}).json()
+    assert [post["id"] for post in following["items"]] == [first["id"]]
+    assert following["next_cursor"] is None
+    assert [post["id"] for post in guest.get("/api/posts", params={"q": "%"}).json()["items"]] == [second["id"]]
+
+
+def test_owner_can_configure_all_default_role_permissions(clients):
+    owner, new_client = clients
+    member = new_client()
+    register(member, "member")
+    everyone = owner.get("/api/admin/roles").json()[-1]
+    path = f"/api/admin/roles/{everyone['id']}"
+    permissions = owner.get("/api/me").json()["permissions"]
+    details = {"name": "@everyone", "color": "#aaaaaa", "permissions": permissions}
+
+    updated = owner.patch(path, json=details)
+    assert updated.status_code == 200
+    assert updated.json()["permissions"] == permissions
+    assert member.get("/api/me").json()["can_access_admin"] is True
+    assert member.get("/api/me").json()["permissions"] == permissions
+    assert member.patch(path, json={**details, "permissions": []}).status_code == 403
+    assert owner.patch(path, json={**details, "name": "Everyone"}).status_code == 422
+    assert owner.patch(path, json={**details, "permissions": []}).is_success
+    assert member.get("/api/me").json()["can_access_admin"] is False
+    assert owner.get("/api/me").json()["permissions"] == permissions
 
 
 def test_other_origins_and_invalid_passwords(clients):

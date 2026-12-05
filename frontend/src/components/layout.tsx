@@ -1,79 +1,120 @@
-import { Compass, House, LogOut, Shield, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { ChevronUp, House, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Shield, UserRound } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import logo from '../assets/logo.png'
 import { useSession } from '../session'
+import type { Account } from '../types'
 import { Avatar, Failure } from './common'
 
-function Sidebar() {
-  const { account, loading, logout } = useSession()
+function AccountMenu({ account }: { account: Account }) {
+  const { logout } = useSession()
+  const [open, setOpen] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const firstLink = useRef<HTMLAnchorElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    firstLink.current?.focus()
+
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false)
+    }
+
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return (
+    <div className="account-menu" ref={container}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault()
+          close()
+        }
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+    >
+      <button type="button" className="user-row account-trigger" ref={trigger}
+        aria-label={'Account menu for @' + account.username} title={'@' + account.username}
+        aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
+        <Avatar user={account} size={34} />
+        <span className="user-copy">
+          <strong>{account.display_name}</strong>
+          <span className="muted">@{account.username}</span>
+        </span>
+        <ChevronUp className="account-chevron" size={17} />
+      </button>
+      <div className="account-popover" id={menuId} hidden={!open}>
+        <Link ref={firstLink} to={'/u/' + account.username} onClick={close}><UserRound size={18} />Profile</Link>
+        <Link to="/settings" onClick={close}><Settings size={18} />Settings</Link>
+        <button type="button" onClick={() => { close(); void logout() }}><LogOut size={18} />Logout</button>
+        {account.can_access_admin && (
+          <Link className="account-admin" to="/admin" onClick={close}><Shield size={18} />Admin</Link>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const { account, loading } = useSession()
+  const { pathname } = useLocation()
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+
   return (
     <aside className="sidebar">
-      <Link className="brand" to="/" aria-label="notAnX+ feed">
-        <img src="/favicon.svg" width="38" height="38" alt="" />
-        <span>notAnX<b>+</b></span>
-      </Link>
+      <div className="sidebar-header">
+        <Link className="brand" to="/" aria-label="notAnX+ feed">
+          <img src={logo} width="40" height="32" alt="" />
+          <span>notAnX<b>+</b></span>
+        </Link>
+        <button type="button" className="icon-button sidebar-toggle" title={toggleLabel}
+          aria-label={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}>
+          <ToggleIcon size={20} />
+        </button>
+      </div>
       <nav className="navigation" aria-label="Main navigation">
-        <NavLink to="/" end title="Feed"><House size={21} /><span>Feed</span></NavLink>
-        <NavLink to="/people" title="People"><Compass size={21} /><span>People</span></NavLink>
-        {account && (
-          <NavLink to={'/u/' + account.username} title="Profile"><UserRound size={21} /><span>Profile</span></NavLink>
-        )}
-        {account?.can_access_admin && (
-          <NavLink to="/admin" title="Admin dashboard"><Shield size={21} /><span>Admin</span></NavLink>
-        )}
+        <NavLink to="/" end title="Feed" aria-label="Feed"><House size={21} /><span>Feed</span></NavLink>
       </nav>
       <div className="sidebar-account">
-        {account && (
-          <>
-            <Link className="user-row" to={'/u/' + account.username} aria-label={'My profile, @' + account.username}>
-              <Avatar user={account} size={36} />
-              <span className="user-copy">
-                <strong>{account.display_name}</strong>
-                <span className="muted">@{account.username}</span>
-              </span>
-            </Link>
-            <button className="icon-button" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={18} /></button>
-          </>
+        {account && <AccountMenu key={pathname + ':' + account.id} account={account} />}
+        {!account && !loading && (
+          <Link className="button secondary sign-in-link" to="/login" title="Sign in" aria-label="Sign in">
+            <LogIn size={18} /><span>Sign in</span>
+          </Link>
         )}
-        {!account && !loading && <Link className="button secondary sign-in-link" to="/login">Sign in</Link>}
       </div>
     </aside>
   )
 }
 
-/*
-function Community() {
-  const navigate = useNavigate()
-  const people = useResource<Page<User>>('/users?limit=4')
-  function search(query: string) {
-    navigate('/people' + (query ? '?q=' + encodeURIComponent(query) : ''))
-  }
-  return (
-    <aside className="community" aria-label="Community">
-      <SearchForm onSearch={search} />
-      <section className="community-panel">
-        <h2>New members</h2>
-        <Failure error={people.error} retry={people.refresh} />
-        {people.data?.items.map((user) => <UserRow user={user} key={user.id} />)}
-        {people.data?.items.length === 0 && <p className="muted">New members will appear here.</p>}
-        <Link className="text-button" to="/people">All members</Link>
-      </section>
-    </aside>
-  )
-}
-
-*/
-
 export function Layout() {
   const { account, error } = useSession()
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('notanx:sidebar-collapsed') === 'true')
+
+  function toggleSidebar() {
+    localStorage.setItem('notanx:sidebar-collapsed', String(!collapsed))
+    setCollapsed(!collapsed)
+  }
+
   return (
-    <div className="shell">
+    <div className={'shell' + (collapsed ? ' sidebar-collapsed' : '')}>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Sidebar />
+      <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
       <main id="main" className="main-column">
         <Failure error={error} />
         <Outlet key={account?.id ?? 'guest'} />
       </main>
-      {/* <Community key={account?.id ?? 'guest'} /> */}
     </div>
   )
 }

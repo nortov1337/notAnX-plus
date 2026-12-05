@@ -1,6 +1,6 @@
 import { Crown, LoaderCircle, Search } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { User } from '../types'
 
@@ -38,20 +38,22 @@ export function UserRow({ user }: { user: User }) {
   )
 }
 
-export function SearchForm({ initial = '', label = 'Username', placeholder = 'Search by @username', onSearch }: {
+export function SearchForm({ initial = '', label = 'Username', placeholder = 'Search by @username', maxLength = 25, onSearch }: {
   initial?: string
   label?: string
   placeholder?: string
+  maxLength?: number
   onSearch: (value: string) => void
 }) {
   const [value, setValue] = useState(initial)
+  useEffect(() => setValue(initial), [initial])
   function submit(event: FormEvent) {
     event.preventDefault()
     onSearch(value.trim())
   }
   return (
     <form className="search" role="search" onSubmit={submit}>
-      <input aria-label={label} placeholder={placeholder} value={value} maxLength={25} onChange={(event) => setValue(event.target.value)} />
+      <input type="search" aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={(event) => setValue(event.target.value)} />
       <button type="submit" className="icon-button" aria-label="Search"><Search size={18} /></button>
     </form>
   )

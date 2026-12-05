@@ -65,10 +65,6 @@ def create_app(settings: Settings | None = None):
     if (frontend / "index.html").is_file():
         app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="assets")
 
-        @app.get("/favicon.svg", include_in_schema=False)
-        def favicon():
-            return FileResponse(frontend / "favicon.svg", media_type="image/svg+xml")
-
         @app.get("/{path:path}", include_in_schema=False)
         def frontend_route(path: str):
             if path == "api" or path.startswith("api/"):

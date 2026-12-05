@@ -1,25 +1,36 @@
-import { AudioLines, CalendarDays, Pencil, UsersRound } from 'lucide-react'
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { AudioLines, CalendarDays, Pencil, Search } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { messageOf, send } from '../api'
-import { Avatar, Badges, displayDate, Empty, Failure, Loading, LoadMore, SearchForm, UserRow } from '../components/common'
+import { Avatar, Badges, displayDate, Empty, Failure, Loading, SearchForm } from '../components/common'
 import { Composer, PostsList, ReplyBranch } from '../components/posts'
 import { usePage, useResource } from '../resources'
 import { useSession } from '../session'
-import type { Account, Post, User } from '../types'
+import type { Post, User } from '../types'
 
 export function Feed() {
-  const [query] = useSearchParams()
-  const posts = usePage<Post>('/posts')
+  const [query, setQuery] = useSearchParams()
+  const search = Array.from((query.get('q') ?? '').trim()).slice(0, 280).join('')
+  const posts = usePage<Post>(search ? '/posts?q=' + encodeURIComponent(search) : '/posts')
+
+  function searchPosts(value: string) {
+    const next = new URLSearchParams(query)
+    if (value) next.set('q', value)
+    else next.delete('q')
+    setQuery(next)
+  }
+
   return (
     <>
-      <header className="page-header"><h1>Feed</h1><p>Latest community posts</p></header>
+      <header className="page-header header-inline feed-header">
+        <h1>Feed</h1>
+        <div className="feed-search">
+          <SearchForm initial={search} label="Search posts" placeholder="Search posts" maxLength={280} onSearch={searchPosts} />
+          {search && <button className="text-button" type="button" onClick={() => searchPosts('')}>Clear search</button>}
+        </div>
+      </header>
       <Composer onPost={posts.refresh} focus={query.has('compose')} />
-      <PostsList posts={posts} empty={
-        <Empty icon={<AudioLines size={27} />} title="The feed is quiet">
-          New posts will appear here.
-        </Empty>
+      <PostsList posts={posts} empty={search
+        ? <Empty icon={<Search size={26} />} title="No matching posts" />
+        : <Empty icon={<AudioLines size={27} />} title="The feed is quiet">New posts will appear here.</Empty>
       } />
     </>
   )
@@ -52,73 +63,18 @@ export function Thread() {
   )
 }
 
-export function People() {
-  const [query, setQuery] = useSearchParams()
-  const search = query.get('q') ?? ''
-  const people = usePage<User>('/users?q=' + encodeURIComponent(search))
-  return (
-    <>
-      <header className="page-header"><h1>People</h1><p>Community members</p></header>
-      <div className="page-section search-section">
-        <SearchForm key={search} initial={search} onSearch={(value) => setQuery(value ? { q: value } : {})} />
-      </div>
-      <Failure error={people.error} retry={people.refresh} />
-      {people.loading && !people.data && <Loading />}
-      {people.data?.items.length === 0 && <Empty icon={<UsersRound size={26} />} title={search ? 'No people found' : 'No members yet'} />}
-      {people.data?.items.map((person) => (
-        <div className="person" key={person.id}>
-          <UserRow user={person} />
-          <Badges user={person} />
-        </div>
-      ))}
-      {people.data?.next_cursor != null && <LoadMore busy={people.loadingMore} error={people.moreError} load={people.loadMore} />}
-    </>
-  )
-}
-
-function ProfileForm({ user, close, onSave }: { user: User; close: () => void; onSave: (user: Account) => void }) {
-  const [name, setName] = useState(user.display_name)
-  const [bio, setBio] = useState(user.bio)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      onSave(await send<Account>('/me', 'PATCH', { display_name: name, bio }))
-    } catch (failure) {
-      setError(messageOf(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form className="profile-form fields" onSubmit={submit}>
-      <label>Display name<input required maxLength={48} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label>Bio<textarea rows={3} maxLength={160} value={bio} onChange={(event) => setBio(event.target.value)} /></label>
-      <Failure error={error} />
-      <div className="form-actions">
-        <button className="button primary" disabled={busy || !name.trim()}>Save</button>
-        <button className="button secondary" type="button" onClick={close}>Cancel</button>
-      </div>
-    </form>
-  )
-}
-
 export function Profile() {
   const { username } = useParams()
   const path = '/users/' + encodeURIComponent(username ?? '')
   const profile = useResource<User>(path)
   const posts = usePage<Post>(path + '/posts')
-  const { account, setAccount } = useSession()
-  const [editing, setEditing] = useState<number>()
+  const { account } = useSession()
   const user = profile.data
   return (
     <>
       <header className="page-header header-inline">
         <h1>Profile</h1>
-        <Link className="text-button" to="/people">Back to people</Link>
+        <Link className="text-button" to="/">Back to feed</Link>
       </header>
       <Failure error={profile.error} retry={profile.refresh} />
       {profile.loading && !user && <Loading />}
@@ -130,9 +86,9 @@ export function Profile() {
               <div className="profile-top">
                 <Avatar user={user} size={72} />
                 {account?.id === user.id && (
-                  <button className="button secondary" onClick={() => setEditing(editing === user.id ? undefined : user.id)}>
+                  <Link className="button secondary" to="/settings">
                     <Pencil size={15} /> Edit
-                  </button>
+                  </Link>
                 )}
               </div>
               <h2>{user.display_name}</h2>
@@ -140,12 +96,6 @@ export function Profile() {
               {user.bio && <p className="profile-bio">{user.bio}</p>}
               <Badges user={user} />
               <p className="joined muted"><CalendarDays size={15} /> Joined {displayDate(user.created_at)}</p>
-              {account?.id === user.id && editing === user.id && <ProfileForm key={user.id} user={user} close={() => setEditing(undefined)} onSave={(updated) => {
-                setAccount(updated)
-                profile.update(() => updated)
-                posts.refresh()
-                setEditing(undefined)
-              }} />}
             </div>
           </div>
           <div className="section-heading"><h2>Posts</h2></div>

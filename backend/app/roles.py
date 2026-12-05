@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from .audit import record_admin_event
 from .models import OWNER_ROLE_KEY, Role, User
-from .permissions import BASE_PERMISSIONS, EVERYONE, Access
+from .permissions import EVERYONE, Access
 from .schemas import AdminMember, RoleEdit, RoleView, UserView
 
 
@@ -42,11 +42,12 @@ class Roles:
 
     def _validate_details(self, details: RoleEdit, role: Role | None = None):
         if role is not None and role.position == 0:
-            if details.name != EVERYONE or not details.permissions <= BASE_PERMISSIONS:
-                raise HTTPException(422, "Only basic permissions can be assigned to @everyone.")
+            if details.name != EVERYONE:
+                raise HTTPException(422, "The default role cannot be renamed.")
             return
 
-        if not details.permissions <= self.access.permissions:
+        existing = set(role.permissions) if role is not None else set()
+        if not (details.permissions - existing) <= self.access.permissions:
             raise HTTPException(403, "You can only grant permissions you already have.")
         key = details.name.casefold()
         duplicate = self.db.scalar(select(Role).where(Role.name_key == key))
