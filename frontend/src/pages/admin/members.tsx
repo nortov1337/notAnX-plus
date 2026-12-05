@@ -2,7 +2,7 @@ import { UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { messageOf, send } from '../../api'
-import { Badges, Empty, Failure, Loading, LoadMore, SearchForm, UserRow } from '../../components/common'
+import { Badges, displayDate, Empty, Failure, Loading, LoadMore, SearchForm, UserRow } from '../../components/common'
 import { usePage, useResource } from '../../resources'
 import type { Member, Role } from '../../types'
 
@@ -64,14 +64,26 @@ function MemberEditor({ member, roles, save, close }: {
 
 export function MembersPage() {
   const [query, setQuery] = useState('')
+  const [roleId, setRoleId] = useState('')
   const [editing, setEditing] = useState<number>()
-  const people = usePage<Member>('/admin/members?q=' + encodeURIComponent(query))
+  const params = new URLSearchParams({ q: query })
+  if (roleId) params.set('role_id', roleId)
+  const people = usePage<Member>('/admin/members?' + params)
   const roles = useResource<Role[]>('/admin/roles')
   return (
     <section className="admin-content">
       <div className="admin-heading">
         <div><h2>Members</h2><p className="muted">Assign roles to individual accounts.</p></div>
-        <SearchForm onSearch={(value) => { setEditing(undefined); setQuery(value) }} />
+        <div className="admin-controls">
+          <SearchForm onSearch={(value) => { setEditing(undefined); setQuery(value) }} />
+          {roles.data && (
+            <select className="admin-select" aria-label="Filter members by assigned role" value={roleId}
+              onChange={(event) => { setEditing(undefined); setRoleId(event.target.value) }}>
+              <option value="">All roles</option>
+              {roles.data.filter((role) => !role.is_default).map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}
+            </select>
+          )}
+        </div>
       </div>
       <Failure error={people.error} retry={people.refresh} />
       <Failure error={roles.error} retry={roles.refresh} />
@@ -81,7 +93,10 @@ export function MembersPage() {
         {people.data?.items.map((member) => (
           <div className="member-card" key={member.id}>
             <div className="member-row">
-              <div><UserRow user={member} /><Badges user={member} /></div>
+              <div>
+                <UserRow user={member} /><Badges user={member} />
+                <p className="member-joined muted">Joined <time dateTime={member.created_at}>{displayDate(member.created_at)}</time></p>
+              </div>
               {member.can_manage && roles.data && (
                 <button className="button secondary" aria-expanded={editing === member.id} onClick={() => setEditing(editing === member.id ? undefined : member.id)}>
                   Edit roles
@@ -90,7 +105,12 @@ export function MembersPage() {
             </div>
             {editing === member.id && roles.data && (
               <MemberEditor member={member} roles={roles.data} close={() => setEditing(undefined)} save={(updated) => {
-                people.update((page) => ({ ...page, items: page.items.map((item) => item.id === updated.id ? updated : item) }))
+                if (roleId && !updated.roles.some((role) => String(role.id) === roleId)) {
+                  people.update((page) => ({ ...page, items: page.items.filter((item) => item.id !== updated.id) }))
+                  people.refresh()
+                } else {
+                  people.update((page) => ({ ...page, items: page.items.map((item) => item.id === updated.id ? updated : item) }))
+                }
                 setEditing(undefined)
               }} />
             )}

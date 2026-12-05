@@ -37,7 +37,12 @@ export function UserRow({ user }: { user: User }) {
   )
 }
 
-export function SearchForm({ initial = '', onSearch }: { initial?: string; onSearch: (value: string) => void }) {
+export function SearchForm({ initial = '', label = 'Username', placeholder = 'Search by @username', onSearch }: {
+  initial?: string
+  label?: string
+  placeholder?: string
+  onSearch: (value: string) => void
+}) {
   const [value, setValue] = useState(initial)
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -45,7 +50,7 @@ export function SearchForm({ initial = '', onSearch }: { initial?: string; onSea
   }
   return (
     <form className="search" role="search" onSubmit={submit}>
-      <input aria-label="Username" placeholder="Search by @username" value={value} maxLength={25} onChange={(event) => setValue(event.target.value)} />
+      <input aria-label={label} placeholder={placeholder} value={value} maxLength={25} onChange={(event) => setValue(event.target.value)} />
       <button type="submit" className="icon-button" aria-label="Search"><Search size={18} /></button>
     </form>
   )

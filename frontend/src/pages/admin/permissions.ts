@@ -23,6 +23,8 @@ export const permissionGroups: PermissionGroup[] = [
       { id: 'moderate_posts', label: 'Moderate posts', description: 'Delete posts and replies from members below you in the role hierarchy.' },
       { id: 'manage_members', label: 'Assign roles', description: 'Change roles for members below you in the role hierarchy.' },
       { id: 'manage_roles', label: 'Manage roles', description: 'Create roles and configure roles below your own.' },
+      { id: 'view_analytics', label: 'View analytics', description: 'See community totals, activity charts, and CSV exports.' },
+      { id: 'view_audit_log', label: 'View audit log', description: 'Read the history of administrative changes.' },
     ],
   },
 ]

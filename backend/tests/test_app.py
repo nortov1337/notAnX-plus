@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import Accounts
 from app.main import create_app
+from app.models import Post, utcnow
 from app.schemas import SignUp
 from app.settings import Settings
 
@@ -143,3 +146,121 @@ def test_other_origins_and_invalid_passwords(clients):
     )
     assert response.status_code == 422
     assert "secret" not in response.text
+
+
+def test_admin_overview_counts_live_content_and_daily_activity(clients):
+    owner, new_client = clients
+    member = new_client()
+    user = register(member, "reader")
+    for path in ("overview", "audit", "reports"):
+        assert new_client().get("/api/admin/" + path).status_code == 401
+        assert member.get("/api/admin/" + path).status_code == 403
+    analyst = create_role(owner, "Analyst", "view_analytics")
+    assert assign_roles(owner, user, analyst).status_code == 200
+    assert member.get("/api/admin/audit").status_code == 403
+
+    recent = create_post(owner, "Current discussion")
+    old = create_post(owner, "Older discussion")
+    removed = create_post(owner, "Removed discussion")
+    reply = create_post(member, "Current reply", recent["id"])
+    for post in (recent, old, removed, reply):
+        assert member.put(f"/api/posts/{post['id']}/like").status_code == 200
+    assert owner.delete(f"/api/posts/{removed['id']}").status_code == 204
+    with owner.app.state.database.session.begin() as db:
+        db.get(Post, old["id"]).created_at = utcnow() - timedelta(days=30)
+
+    response = member.get("/api/admin/overview?days=7")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["totals"] == {"members": 2, "posts": 2, "replies": 1, "likes": 3}
+    activity = data["activity"]
+    assert len(activity) == 7
+    assert activity[0] == {"date": activity[0]["date"], "registrations": 0, "posts": 0, "replies": 0, "removals": 0}
+    assert sum(day["registrations"] for day in activity) == 2
+    assert sum(day["posts"] for day in activity) == 2
+    assert sum(day["replies"] for day in activity) == 1
+    assert sum(day["removals"] for day in activity) == 1
+    assert data["active_authors"] == 2
+    assert data["popular_posts"] == [{"id": recent["id"], "author": "owner", "text": "Current discussion", "likes": 1}]
+    assert owner.get("/api/admin/overview?days=91").status_code == 422
+
+
+def test_reports_respect_hierarchy_and_follow_post_removal(clients):
+    owner, new_client = clients
+    moderator = new_client()
+    mod_user = register(moderator, "moderator")
+    reader = new_client()
+    register(reader, "reader")
+    role = create_role(owner, "Moderator", "moderate_posts")
+    assert assign_roles(owner, mod_user, role).status_code == 200
+    post = create_post(reader, "Reported post")
+    high_post = create_post(owner, "Owner post")
+    details = {"category": "spam", "note": "Repeated content"}
+    post_report = f"/api/posts/{post['id']}/reports"
+    assert new_client().post(post_report, json=details).status_code == 401
+    assert reader.post(post_report, json=details).status_code == 422
+    assert moderator.post(post_report, json=details).status_code == 204
+    assert moderator.post(post_report, json={"category": "other"}).status_code == 204
+    assert owner.post(post_report, json=details).status_code == 204
+    assert reader.post(f"/api/posts/{high_post['id']}/reports", json=details).status_code == 204
+    queue = moderator.get("/api/admin/reports?status=open").json()["items"]
+    assert len(queue) == 3
+    protected, *related = queue
+    assert not protected["can_remove"] and not protected["can_dismiss"]
+    assert related[-1]["category"] == "spam"
+    assert moderator.patch(f"/api/admin/reports/{protected['id']}", json={"action": "remove"}).status_code == 403
+    assert reader.patch(f"/api/admin/reports/{related[0]['id']}", json={"action": "dismiss"}).status_code == 403
+    assert owner.patch(f"/api/admin/reports/{protected['id']}", json={"action": "dismiss"}).status_code == 204
+
+    path = f"/api/admin/reports/{related[0]['id']}"
+    assert moderator.patch(path, json={"action": "remove"}).status_code == 204
+    assert moderator.patch(path, json={"action": "remove"}).status_code == 409
+    assert moderator.get("/api/admin/reports?status=open").json()["items"] == []
+    closed = moderator.get("/api/admin/reports?status=removed").json()["items"]
+    assert [item["id"] for item in closed] == [item["id"] for item in related]
+    assert all(item["resolved_at"] and item["post_text"] is None for item in closed)
+    assert reader.get(f"/api/posts/{post['id']}").json()["text"] is None
+    assert owner.get("/api/admin/reports?status=dismissed").json()["items"][0]["id"] == protected["id"]
+    events = owner.get("/api/admin/audit", params={"action": "post_removed", "actor": "@mod"}).json()["items"]
+    assert [(event["actor"], event["target"]) for event in events] == [("moderator", f"Post #{post['id']}")]
+
+    self_removed = create_post(reader, "Reader removes this")
+    assert moderator.post(f"/api/posts/{self_removed['id']}/reports", json=details).status_code == 204
+    assert reader.delete(f"/api/posts/{self_removed['id']}").status_code == 204
+    assert moderator.get("/api/admin/reports?status=open").json()["items"] == []
+    assert len(owner.get("/api/admin/audit?action=post_removed").json()["items"]) == 1
+
+
+def test_audit_tracks_actual_changes_and_admin_filters_compose(clients):
+    owner, new_client = clients
+    member = new_client()
+    user = register(member, "reader")
+    role = create_role(owner, "Auditor", "view_audit_log")
+    second_role = create_role(owner, "Second")
+    assert assign_roles(owner, user, role).status_code == 200
+    assert assign_roles(owner, user, role).status_code == 200
+    assert owner.put("/api/admin/roles/order", json={"role_ids": [second_role["id"], role["id"]]}).status_code == 204
+    details = {"name": "New Auditor", "permissions": ["view_audit_log"], "color": "#aabbcc"}
+    for _ in range(2):
+        assert owner.patch(f"/api/admin/roles/{role['id']}", json=details).status_code == 200
+    assert owner.delete(f"/api/admin/roles/{second_role['id']}").status_code == 204
+    data = member.get("/api/admin/audit").json()
+    assert [event["action"] for event in data["items"]] == [
+        "role_deleted", "role_edited", "roles_reordered", "member_roles_changed", "role_created", "role_created",
+    ]
+    assert member.get("/api/admin/overview").status_code == 403
+    assert member.get("/api/admin/reports").status_code == 403
+    assert member.get("/api/admin/audit", params={"actor": "reader"}).json()["items"] == []
+    assert owner.get("/api/admin/audit", params={"before": data["items"][-1]["id"]}).json()["items"] == []
+    assert owner.get("/api/admin/members", params={"role_id": role["id"], "q": "@read"}).json()["items"][0]["id"] == user["id"]
+    assert owner.get("/api/admin/members", params={"role_id": role["id"], "q": "owner"}).json()["items"] == []
+
+    root = create_post(owner, "ОТЧЁТ по проекту")
+    first = create_post(member, "Отчёт первый", root["id"])
+    second = create_post(member, "Отчёт второй", root["id"])
+    create_post(owner, "Отчёт от владельца", root["id"])
+    query = {"kind": "replies", "q": "оТчЁт", "author": "@read", "limit": 1}
+    data = owner.get("/api/admin/posts", params=query).json()
+    assert [item["id"] for item in data["items"]] == [second["id"]]
+    following = owner.get("/api/admin/posts", params={**query, "before": data["next_cursor"]}).json()
+    assert [item["id"] for item in following["items"]] == [first["id"]]

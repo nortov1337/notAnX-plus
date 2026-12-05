@@ -1,4 +1,4 @@
-import { Feather, Heart, MessageCircle, Trash2 } from 'lucide-react'
+import { Feather, Flag, Heart, MessageCircle, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -7,6 +7,7 @@ import type { usePage } from '../resources'
 import { useSession } from '../session'
 import type { Post } from '../types'
 import { Avatar, displayDate, Failure, Loading, LoadMore, relativeDate } from './common'
+import { ReportForm } from './report-form'
 
 const POST_LIMIT = 280
 
@@ -94,6 +95,8 @@ export function PostCard({ post, onChange, onDelete }: {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const [reported, setReported] = useState(false)
   const path = '/posts/' + post.id
   const profile = '/u/' + post.author.username
 
@@ -150,14 +153,27 @@ export function PostCard({ post, onChange, onDelete }: {
             <button
               className="post-action post-delete"
               type="button"
-              onClick={() => setConfirmDelete(!confirmDelete)}
+              onClick={() => { setReporting(false); setConfirmDelete(!confirmDelete) }}
               disabled={pending}
               title="Delete post"
               aria-label="Delete post"
               aria-expanded={confirmDelete}
             ><Trash2 size={17} /></button>
           )}
+          {post.text !== null && account && account.id !== post.author.id && !reported && (
+            <button type="button" className="post-action" aria-label="Report post" title="Report post"
+              aria-expanded={reporting} onClick={() => { setConfirmDelete(false); setReporting(!reporting) }}>
+              <Flag size={16} />
+            </button>
+          )}
+          {reported && <span className="muted report-sent" role="status">Report sent</span>}
         </div>
+        {reporting && post.text !== null && account && account.id !== post.author.id && (
+          <ReportForm postId={post.id} onCancel={() => setReporting(false)} onSent={() => {
+            setReporting(false)
+            setReported(true)
+          }} />
+        )}
         {confirmDelete && (
           <div className="confirmation">
             <span>Delete this post?</span>

@@ -65,3 +65,5 @@
 @media (max-width: 365px) {
   .guest-icon { display: none; }
 }
+.report-form { max-width: 470px; margin-top: 12px; }
+.report-sent { font-size: .82rem; }

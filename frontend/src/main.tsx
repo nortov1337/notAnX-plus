@@ -3,8 +3,12 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { Empty } from './components/common'
 import { Layout } from './components/layout'
-import { AdminFrame, AdminGuard, AdminHome, ModerationPage } from './pages/admin'
+import { AdminFrame, AdminGuard, AdminHome } from './pages/admin'
+import { AuditPage } from './pages/admin/audit'
 import { MembersPage } from './pages/admin/members'
+import { ModerationPage } from './pages/admin/moderation'
+import { OverviewPage } from './pages/admin/overview'
+import { ReportsPage } from './pages/admin/reports'
 import { RolesPage } from './pages/admin/roles'
 import { AuthPage } from './pages/auth'
 import { Feed, People, Profile, Thread } from './pages/social'
@@ -26,6 +30,12 @@ createRoot(document.getElementById('root')!).render(
           <Route path="register" element={<AuthPage key="register" register />} />
           <Route path="admin" element={<AdminFrame />}>
             <Route index element={<AdminHome />} />
+            <Route element={<AdminGuard permission="view_analytics" />}>
+              <Route path="overview" element={<OverviewPage />} />
+            </Route>
+            <Route element={<AdminGuard permission="view_audit_log" />}>
+              <Route path="audit" element={<AuditPage />} />
+            </Route>
             <Route element={<AdminGuard permission="manage_roles" />}>
               <Route path="roles" element={<RolesPage />} />
             </Route>
@@ -34,6 +44,7 @@ createRoot(document.getElementById('root')!).render(
             </Route>
             <Route element={<AdminGuard permission="moderate_posts" />}>
               <Route path="posts" element={<ModerationPage />} />
+              <Route path="reports" element={<ReportsPage />} />
             </Route>
           </Route>
           <Route path="*" element={

@@ -7,7 +7,9 @@ from .models import Role, User
 
 EVERYONE = "@everyone"
 BASE_PERMISSIONS = frozenset({"publish", "reply", "like"})
-ADMIN_PERMISSIONS = frozenset({"moderate_posts", "manage_members", "manage_roles"})
+ADMIN_PERMISSIONS = frozenset({
+    "moderate_posts", "manage_members", "manage_roles", "view_analytics", "view_audit_log",
+})
 ALL_PERMISSIONS = BASE_PERMISSIONS | ADMIN_PERMISSIONS
 
 

@@ -7,7 +7,7 @@ from fastapi import HTTPException, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .models import LoginSession, User, utcnow
+from .models import LoginSession, Role, User, utcnow
 from .schemas import SignIn, SignUp
 
 
@@ -30,11 +30,13 @@ class Accounts:
     def by_name(self, username: str):
         return self.db.scalar(select(User).where(User.username == username.lower()))
 
-    def search(self, query: str, before: int | None, limit: int):
+    def search(self, query: str, before: int | None, limit: int, *, role_id: int | None = None):
         statement = select(User)
         query = query.strip().removeprefix("@").lower()
         if query:
             statement = statement.where(User.username.contains(query, autoescape=True))
+        if role_id is not None:
+            statement = statement.where(User.roles.any(Role.id == role_id))
         if before is not None:
             statement = statement.where(User.id < before)
         return self.db.scalars(statement.order_by(User.id.desc()).limit(limit)).all()

@@ -20,7 +20,10 @@ Username = Annotated[
     AfterValidator(username_lower),
 ]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=48)]
-Permission = Literal["publish", "reply", "like", "moderate_posts", "manage_members", "manage_roles"]
+Permission = Literal[
+    "publish", "reply", "like", "moderate_posts", "manage_members", "manage_roles",
+    "view_analytics", "view_audit_log",
+]
 Id = Annotated[int, Field(gt=0, le=2**63 - 1)]
 
 

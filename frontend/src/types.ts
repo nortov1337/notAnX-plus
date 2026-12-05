@@ -1,4 +1,6 @@
-export type Permission = 'publish' | 'reply' | 'like' | 'moderate_posts' | 'manage_members' | 'manage_roles'
+export type Permission =
+  | 'publish' | 'reply' | 'like'
+  | 'moderate_posts' | 'manage_members' | 'manage_roles' | 'view_analytics' | 'view_audit_log'
 
 export interface RoleBadge {
   id: number

@@ -2,6 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from .audit import record_admin_event
 from .models import Role, User
 from .permissions import BASE_PERMISSIONS, EVERYONE, Access
 from .schemas import AdminMember, RoleEdit, RoleView, UserView
@@ -63,15 +64,31 @@ class Roles:
         )
         self.db.add(role)
         self.db.flush()
+        record_admin_event(self.db, self.access.user, "role_created", role.name)
         return self.view(role)
 
     def edit(self, role_id: int, details: RoleEdit):
         role = self._editable(role_id)
         self._validate_details(details, role)
+        name = role.name
+        permissions = sorted(details.permissions)
+        changes = []
+        if name != details.name:
+            changes.append(f"Renamed to {details.name}")
+        if role.color != details.color:
+            changes.append(f"Color changed to {details.color}")
+        added = sorted(details.permissions - set(role.permissions))
+        removed = sorted(set(role.permissions) - details.permissions)
+        if added:
+            changes.append(f"Granted: {', '.join(added)}")
+        if removed:
+            changes.append(f"Revoked: {', '.join(removed)}")
         role.name = details.name
         role.name_key = details.name.casefold()
         role.color = details.color
-        role.permissions = sorted(details.permissions)
+        role.permissions = permissions
+        if changes:
+            record_admin_event(self.db, self.access.user, "role_edited", name, " · ".join(changes))
         return self.view(role)
 
     def remove(self, role_id: int):
@@ -79,6 +96,7 @@ class Roles:
         if role.position == 0:
             raise HTTPException(403, "The default role cannot be deleted.")
         self.db.delete(role)
+        record_admin_event(self.db, self.access.user, "role_deleted", role.name)
 
     def reorder(self, role_ids: list[int]):
         movable = {
@@ -88,10 +106,16 @@ class Roles:
         }
         if len(role_ids) != len(movable) or set(role_ids) != movable.keys():
             raise HTTPException(409, "The list of available roles has changed. Refresh the page.")
+        if role_ids == list(movable):
+            return
 
         positions = sorted((role.position for role in movable.values()), reverse=True)
         for role_id, position in zip(role_ids, positions, strict=True):
             movable[role_id].position = position
+        record_admin_event(
+            self.db, self.access.user, "roles_reordered", "Role hierarchy",
+            " → ".join(movable[role_id].name for role_id in role_ids),
+        )
 
     def member_view(self, member: User, assignable: list[int]):
         can_manage = self.access.can_act_on(member, "manage_members")
@@ -110,7 +134,17 @@ class Roles:
 
         assignable = set(self.assignable())
         current = {role.id for role in member.roles}
-        if not (current ^ role_ids) <= assignable:
+        changed = current ^ role_ids
+        if not changed <= assignable:
             raise HTTPException(403, "You can only change roles you can manage.")
-        member.roles = [role for role in self.ordered() if role.id in role_ids]
+        if changed:
+            ordered = self.ordered()
+            member.roles = [role for role in ordered if role.id in role_ids]
+            changes = [
+                f"{'Assigned' if role.id in role_ids else 'Removed'} {role.name}"
+                for role in ordered if role.id in changed
+            ]
+            record_admin_event(
+                self.db, self.access.user, "member_roles_changed", f"@{member.username}", " · ".join(changes),
+            )
         return self.member_view(member, sorted(assignable))

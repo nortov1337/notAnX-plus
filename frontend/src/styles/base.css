@@ -27,7 +27,7 @@ h1, h2 { letter-spacing: -.035em; }
 h1 { font-size: 1.85rem; line-height: 1.18; }
 h2 { font-size: 1.16rem; line-height: 1.3; }
 a { color: inherit; text-decoration: none; }
-button, input, textarea { font: inherit; }
+button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 svg { flex-shrink: 0; vertical-align: middle; }
@@ -141,7 +141,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .fields { display: grid; gap: 16px; }
 .fields label, .field { display: grid; gap: 6px; font-size: .9rem; }
 .fields small { color: var(--muted); font-size: .82rem; }
-.fields input:not([type="checkbox"], [type="color"]), .fields textarea {
+.fields input:not([type="checkbox"], [type="color"]), .fields textarea, .fields select {
   width: 100%; min-width: 0; background: var(--background); color: var(--text);
   border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px;
 }

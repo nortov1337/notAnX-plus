@@ -1,15 +1,16 @@
-import { AudioLines, Shield, UsersRound } from 'lucide-react'
+import { AudioLines, ChartNoAxesCombined, ClipboardList, Flag, Shield, UsersRound } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Empty, Loading } from '../../components/common'
-import { PostsList } from '../../components/posts'
-import { usePage } from '../../resources'
 import { useSession } from '../../session'
-import type { Permission, Post } from '../../types'
+import type { Permission } from '../../types'
 
 const sections = [
+  { path: 'overview', label: 'Overview', permission: 'view_analytics', icon: ChartNoAxesCombined },
   { path: 'roles', label: 'Roles', permission: 'manage_roles', icon: Shield },
   { path: 'members', label: 'Members', permission: 'manage_members', icon: UsersRound },
   { path: 'posts', label: 'Posts', permission: 'moderate_posts', icon: AudioLines },
+  { path: 'reports', label: 'Reports', permission: 'moderate_posts', icon: Flag },
+  { path: 'audit', label: 'Audit log', permission: 'view_audit_log', icon: ClipboardList },
 ] satisfies { path: string; label: string; permission: Permission; icon: typeof Shield }[]
 
 export function AdminFrame() {
@@ -45,16 +46,4 @@ export function AdminGuard({ permission }: { permission: Permission }) {
   return account?.permissions.includes(permission)
     ? <Outlet />
     : <Navigate to="/admin" replace />
-}
-
-export function ModerationPage() {
-  const posts = usePage<Post>('/admin/posts')
-  return (
-    <>
-      <div className="admin-heading moderation-heading">
-        <div><h2>Posts</h2><p className="muted">Latest posts and replies from the community.</p></div>
-      </div>
-      <PostsList posts={posts} empty={<Empty icon={<AudioLines size={26} />} title="No posts yet" />} />
-    </>
-  )
 }

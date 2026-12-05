@@ -20,6 +20,7 @@ class Database:
 
     @staticmethod
     def _configure_connection(connection, _record):
+        connection.create_function("casefold", 1, str.casefold, deterministic=True)
         cursor = connection.cursor()
         try:
             cursor.execute("PRAGMA foreign_keys = ON")

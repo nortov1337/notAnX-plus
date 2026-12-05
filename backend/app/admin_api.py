@@ -2,14 +2,47 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
+from .admin_schemas import AdminOverview, AuditAction, AuditView, ReportDecision, ReportStatus, ReportView
+from .analytics import community_overview
+from .audit import audit_page
 from .auth import Accounts
 from .dependencies import Db, SignedIn
 from .models import User
+from .reports import Reports
 from .roles import Roles
 from .schemas import AdminMember, Id, MemberRoles, Page, RoleEdit, RoleOrder, RoleView
 
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/overview")
+def overview(db: Db, access: SignedIn, days: Annotated[int, Query(ge=1, le=90)] = 14) -> AdminOverview:
+    access.require("view_analytics")
+    return community_overview(db, days)
+
+
+@router.get("/audit")
+def list_audit(
+    db: Db, access: SignedIn, before: Id | None = None,
+    action: AuditAction | None = None, actor: Annotated[str, Query(max_length=25)] = "",
+) -> Page[AuditView]:
+    access.require("view_audit_log")
+    return audit_page(db, before, action, actor)
+
+
+@router.get("/reports")
+def list_reports(
+    db: Db, access: SignedIn, before: Id | None = None, status: ReportStatus | None = None,
+) -> Page[ReportView]:
+    access.require("moderate_posts")
+    return Reports(db, access).page(before, status)
+
+
+@router.patch("/reports/{report_id}", status_code=204)
+def resolve_report(report_id: Id, decision: ReportDecision, db: Db, access: SignedIn):
+    access.require("moderate_posts")
+    Reports(db, access).decide(report_id, decision)
 
 
 @router.get("/roles")
@@ -50,11 +83,12 @@ def list_members(
     access: SignedIn,
     q: Annotated[str, Query(max_length=25)] = "",
     before: Id | None = None,
+    role_id: Id | None = None,
 ) -> Page[AdminMember]:
     access.require("manage_members")
     roles = Roles(db, access)
     assignable = roles.assignable()
-    rows = Accounts(db).search(q, before, 21)
+    rows = Accounts(db).search(q, before, 21, role_id=role_id)
     return Page[AdminMember](
         items=[roles.member_view(member, assignable) for member in rows[:20]],
         next_cursor=rows[19].id if len(rows) > 20 else None,

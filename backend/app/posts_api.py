@@ -2,9 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
+from .admin_schemas import PostKind, ReportCreate
 from .auth import Accounts
 from .dependencies import Db, SignedIn, Viewer
 from .posts import Posts
+from .reports import Reports
 from .schemas import Id, Page, PostCreate, PostView
 
 
@@ -61,9 +63,19 @@ def delete_post(post_id: Id, db: Db, access: SignedIn):
     Posts(db, access).remove(post_id)
 
 
+@router.post("/posts/{post_id}/reports", status_code=204)
+def report_post(post_id: Id, details: ReportCreate, db: Db, access: SignedIn):
+    Reports(db, access).submit(post_id, details)
+
+
 @router.get("/admin/posts")
 def moderate_posts(
-    db: Db, access: SignedIn, before: Id | None = None, limit: Limit = 20
+    db: Db, access: SignedIn, before: Id | None = None, limit: Limit = 20,
+    q: Annotated[str, Query(max_length=280)] = "", kind: PostKind = "all",
+    author: Annotated[str, Query(max_length=25)] = "",
 ) -> Page[PostView]:
     access.require("moderate_posts")
-    return Posts(db, access).page(before, limit, moderation=True)
+    return Posts(db, access).page(
+        before, limit, moderation=True, search=q.strip().casefold(),
+        kind=kind, author=author.strip().removeprefix("@").lower(),
+    )

@@ -1,10 +1,12 @@
 from datetime import UTC
 
 from fastapi import HTTPException
-from sqlalchemy import exists, func, literal, select
+from sqlalchemy import exists, func, literal, select, update
 from sqlalchemy.orm import Session, aliased, selectinload
 
-from .models import Like, Post, utcnow
+from .admin_schemas import PostKind
+from .audit import record_admin_event
+from .models import Like, Post, PostReport, User, utcnow
 from .permissions import Access
 from .schemas import Page, PostCreate, PostView, UserView
 
@@ -46,14 +48,25 @@ class Posts:
             can_delete=not deleted and self._can_delete(post),
         )
 
-    def page(self, before: int | None, limit: int, *, parent_id=None, author_id=None, moderation=False):
+    def page(
+        self, before: int | None, limit: int, *, parent_id=None, author_id=None, moderation=False,
+        search="", kind: PostKind = "all", author=""
+    ):
         statement = self._rows()
         if not moderation:
             statement = statement.where(Post.parent_id == parent_id)
+        if kind == "posts":
+            statement = statement.where(Post.parent_id.is_(None))
+        elif kind == "replies":
+            statement = statement.where(Post.parent_id.is_not(None))
         if parent_id is None:
             statement = statement.where(Post.deleted_at.is_(None))
         if author_id is not None:
             statement = statement.where(Post.author_id == author_id)
+        if author:
+            statement = statement.where(Post.author.has(User.username.contains(author, autoescape=True)))
+        if search:
+            statement = statement.where(func.instr(func.casefold(Post.text), search) > 0)
         if before is not None:
             statement = statement.where(Post.id < before)
         rows = self.db.execute(statement.order_by(Post.id.desc()).limit(limit + 1)).all()
@@ -103,5 +116,15 @@ class Posts:
         if not self._can_delete(post):
             raise HTTPException(403, "You cannot delete this post.")
         if post.deleted_at is None:
-            post.deleted_at = utcnow()
+            removed_at = utcnow()
+            post.deleted_at = removed_at
             post.text = ""
+            self.db.execute(
+                update(PostReport).where(PostReport.post_id == post.id, PostReport.status == "open")
+                .values(status="removed", resolved_at=removed_at)
+            )
+            if self.access.user.id != post.author_id:
+                kind = "Reply" if post.parent_id is not None else "Post"
+                record_admin_event(
+                    self.db, self.access.user, "post_removed", f"{kind} #{post.id}", f"Author @{post.author.username}",
+                )
