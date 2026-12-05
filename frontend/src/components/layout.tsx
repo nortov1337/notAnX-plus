@@ -1,11 +1,10 @@
-import { Compass, Feather, House, LogOut, Shield, UserRound } from 'lucide-react'
+import { Compass, House, LogOut, Shield, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useSession } from '../session'
 import { Avatar, Failure } from './common'
 
 function Sidebar() {
   const { account, loading, logout } = useSession()
-  const canPublish = account?.permissions.includes('publish')
   return (
     <aside className="sidebar">
       <Link className="brand" to="/" aria-label="notAnX+ feed">
@@ -22,16 +21,6 @@ function Sidebar() {
           <NavLink to="/admin" title="Admin dashboard"><Shield size={21} /><span>Admin</span></NavLink>
         )}
       </nav>
-      {canPublish && (
-        <Link
-          className="button primary quick-compose"
-          to="/?compose=1"
-          title="Write a post"
-          onClick={() => document.getElementById('composer-text')?.focus()}
-        >
-          <Feather size={18} /><span>Write a post</span>
-        </Link>
-      )}
       <div className="sidebar-account">
         {account && (
           <>
