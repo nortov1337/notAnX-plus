@@ -1,0 +1,100 @@
+import { Crown, LoaderCircle, Search } from 'lucide-react'
+import type { FormEvent, ReactNode } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import type { User } from '../types'
+
+export function Avatar({ user, size = 42 }: { user: Pick<User, 'id' | 'display_name'>; size?: number }) {
+  const initials = user.display_name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('')
+  return (
+    <span aria-hidden="true" className={'avatar avatar-' + (user.id % 6)} style={{ width: size, height: size }}>
+      {initials.toLocaleUpperCase('ru')}
+    </span>
+  )
+}
+
+export function Badges({ user }: { user: User }) {
+  if (!user.is_owner && user.roles.length === 0) return null
+  return (
+    <div className="badges">
+      {user.is_owner && <span className="badge owner-badge"><Crown size={13} /> Владелец</span>}
+      {user.roles.map((role) => (
+        <span className="badge" key={role.id}><i style={{ backgroundColor: role.color }} />{role.name}</span>
+      ))}
+    </div>
+  )
+}
+
+export function UserRow({ user }: { user: User }) {
+  return (
+    <Link className="user-row" to={'/u/' + user.username}>
+      <Avatar user={user} />
+      <span className="user-copy">
+        <strong>{user.display_name}</strong>
+        <span className="muted">@{user.username}</span>
+      </span>
+    </Link>
+  )
+}
+
+export function SearchForm({ initial = '', onSearch }: { initial?: string; onSearch: (value: string) => void }) {
+  const [value, setValue] = useState(initial)
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    onSearch(value.trim())
+  }
+  return (
+    <form className="search" role="search" onSubmit={submit}>
+      <input aria-label="Имя пользователя" placeholder="Поиск по @имени" value={value} maxLength={25} onChange={(event) => setValue(event.target.value)} />
+      <button type="submit" className="icon-button" aria-label="Найти"><Search size={18} /></button>
+    </form>
+  )
+}
+
+export function Failure({ error, retry }: { error?: string; retry?: () => void }) {
+  if (!error) return null
+  return (
+    <div className="failure" role="alert">
+      <span>{error}</span>
+      {retry && <button className="text-button" onClick={retry}>Повторить</button>}
+    </div>
+  )
+}
+
+export function Loading() {
+  return <div role="status" className="loading"><LoaderCircle size={19} /> Загрузка…</div>
+}
+
+export function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      <div className="empty-icon" aria-hidden="true">{icon}</div>
+      <h2>{title}</h2>
+      {children && <div className="muted">{children}</div>}
+    </div>
+  )
+}
+
+export function LoadMore({ busy, error, load }: { busy: boolean; error?: string; load: () => void }) {
+  return (
+    <div className="load-more">
+      <Failure error={error} />
+      <button className="button secondary" disabled={busy} onClick={load}>{busy ? 'Загрузка…' : 'Загрузить ещё'}</button>
+    </div>
+  )
+}
+
+const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium' })
+const relativeFormat = new Intl.RelativeTimeFormat('ru', { numeric: 'auto' })
+
+export function displayDate(iso: string) {
+  return dateFormat.format(new Date(iso))
+}
+
+export function relativeDate(iso: string) {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'только что'
+  if (minutes < 60) return relativeFormat.format(-minutes, 'minute')
+  if (minutes < 1440) return relativeFormat.format(-Math.floor(minutes / 60), 'hour')
+  return displayDate(iso)
+}

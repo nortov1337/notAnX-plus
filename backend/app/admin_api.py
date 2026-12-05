@@ -1,8 +1,8 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import select
 
+from .auth import Accounts
 from .dependencies import Db, SignedIn
 from .models import User
 from .roles import Roles
@@ -48,19 +48,13 @@ def delete_role(role_id: Id, db: Db, access: SignedIn):
 def list_members(
     db: Db,
     access: SignedIn,
-    q: Annotated[str, Query(max_length=24)] = "",
+    q: Annotated[str, Query(max_length=25)] = "",
     before: Id | None = None,
 ) -> Page[AdminMember]:
     access.require("manage_members")
     roles = Roles(db, access)
     assignable = roles.assignable()
-    statement = select(User)
-    query = q.strip().lstrip("@").lower()
-    if query:
-        statement = statement.where(User.username.contains(query, autoescape=True))
-    if before is not None:
-        statement = statement.where(User.id < before)
-    rows = db.scalars(statement.order_by(User.id.desc()).limit(21)).all()
+    rows = Accounts(db).search(q, before, 21)
     return Page[AdminMember](
         items=[roles.member_view(member, assignable) for member in rows[:20]],
         next_cursor=rows[19].id if len(rows) > 20 else None,

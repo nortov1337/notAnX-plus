@@ -1,0 +1,59 @@
+export type Permission = 'publish' | 'reply' | 'like' | 'moderate_posts' | 'manage_members' | 'manage_roles'
+
+export interface RoleBadge {
+  id: number
+  name: string
+  color: string
+  position: number
+}
+
+export interface User {
+  id: number
+  username: string
+  display_name: string
+  bio: string
+  is_owner: boolean
+  created_at: string
+  roles: RoleBadge[]
+}
+
+export interface Account extends User {
+  permissions: Permission[]
+  can_access_admin: boolean
+}
+
+export interface Post {
+  id: number
+  author: User
+  text: string | null
+  parent_id: number | null
+  created_at: string
+  likes: number
+  replies: number
+  liked: boolean
+  can_delete: boolean
+}
+
+export interface Page<T> {
+  items: T[]
+  next_cursor: number | null
+}
+
+export interface Role extends RoleBadge {
+  permissions: Permission[]
+  is_default: boolean
+  can_edit: boolean
+  can_delete: boolean
+  can_reorder: boolean
+}
+
+export interface RoleDetails {
+  name: string
+  color: string
+  permissions: Permission[]
+}
+
+export interface Member extends User {
+  can_manage: boolean
+  editable_role_ids: number[]
+}

@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from sqlalchemy import select
 
 from .auth import COOKIE, Accounts
 from .dependencies import Db, SignedIn
@@ -64,17 +63,11 @@ def edit_profile(details: ProfileEdit, access: SignedIn) -> AccountView:
 @router.get("/users")
 def list_users(
     db: Db,
-    q: Annotated[str, Query(max_length=24)] = "",
+    q: Annotated[str, Query(max_length=25)] = "",
     before: Id | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> Page[UserView]:
-    statement = select(User)
-    query = q.strip().lstrip("@").lower()
-    if query:
-        statement = statement.where(User.username.contains(query, autoescape=True))
-    if before is not None:
-        statement = statement.where(User.id < before)
-    rows = db.scalars(statement.order_by(User.id.desc()).limit(limit + 1)).all()
+    rows = Accounts(db).search(q, before, limit + 1)
     return Page[UserView](
         items=[UserView.from_user(row) for row in rows[:limit]],
         next_cursor=rows[limit - 1].id if len(rows) > limit else None,

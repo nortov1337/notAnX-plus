@@ -38,9 +38,9 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.engine.connect() as connection:
             connection.exec_driver_sql("PRAGMA journal_mode = WAL")
-        Base.metadata.create_all(self.engine)
         with self.session.begin() as db:
             self.begin_write(db)
+            Base.metadata.create_all(db.connection())
             if db.scalar(select(Role).where(Role.name_key == EVERYONE)) is None:
                 db.add(
                     Role(

@@ -30,6 +30,15 @@ class Accounts:
     def by_name(self, username: str):
         return self.db.scalar(select(User).where(User.username == username.lower()))
 
+    def search(self, query: str, before: int | None, limit: int):
+        statement = select(User)
+        query = query.strip().removeprefix("@").lower()
+        if query:
+            statement = statement.where(User.username.contains(query, autoescape=True))
+        if before is not None:
+            statement = statement.where(User.id < before)
+        return self.db.scalars(statement.order_by(User.id.desc()).limit(limit)).all()
+
     def create(self, details: SignUp, *, owner: bool = False):
         if self.by_name(details.username):
             raise HTTPException(409, "Это имя пользователя уже занято.")

@@ -1,0 +1,67 @@
+.guest-composer, .composer {
+  display: flex;
+  gap: 13px;
+  padding: 17px 22px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line);
+}
+.guest-composer { align-items: center; background: #1a1628; }
+.guest-composer > div { flex: 1; min-width: 0; }
+.guest-composer p { margin-top: 2px; font-size: .89rem; }
+.guest-icon { flex: 0 0 43px; height: 43px; display: grid; place-items: center; color: var(--accent); border-radius: 13px; background: #2d2242; }
+.composer-body { flex: 1; min-width: 0; }
+.composer textarea { width: 100%; min-height: 74px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; color: var(--text); padding: 11px 12px; resize: vertical; }
+.composer .failure { margin-inline: 0; }
+.composer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 7px; }
+.character-count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .83rem; }
+.over-limit { color: var(--danger); }
+
+.post { display: flex; gap: 12px; border-bottom: 1px solid var(--line); padding: 15px 22px 9px; }
+.post > a { align-self: flex-start; border-radius: 50%; }
+.post-body { min-width: 0; flex: 1; }
+.post-heading { display: flex; align-items: baseline; flex-wrap: wrap; min-width: 0; gap: 1px 7px; }
+.post-author { font-weight: 670; overflow-wrap: anywhere; }
+.post-author:hover, .post-date:hover { text-decoration: underline; }
+.post-handle, .post-date { font-size: .82rem; }
+.post-handle { overflow-wrap: anywhere; }
+.post-date { margin-left: auto; white-space: nowrap; }
+.post-text { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-text.deleted { font-style: italic; }
+.reply-context { display: inline-block; margin-top: 4px; }
+.post-actions { display: flex; align-items: center; gap: 16px; }
+.post-action { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; gap: 5px; color: var(--muted); background: none; border: 0; border-radius: 7px; padding: 4px 6px; font-size: .82rem; }
+.post-action:hover:not(:disabled) { color: var(--accent); background: var(--hover); }
+.post-action:disabled:not(.liked) { opacity: .6; }
+.post-action.liked { color: #ff94b6; }
+.post-action.post-delete { margin-left: auto; }
+.post-action.post-delete:hover { color: var(--danger); }
+.post .failure { margin-inline: 0; }
+
+.person { border-bottom: 1px solid var(--line); padding: 8px 14px 10px; }
+.person .badges { margin: 3px 8px 0 60px; }
+.profile-card { border-bottom: 1px solid var(--line); }
+.profile-cover {
+  height: 124px;
+  background:
+    radial-gradient(ellipse at 85% 30%, #5c3d85 0%, transparent 60%),
+    repeating-linear-gradient(90deg, transparent 0 25px, #c7aaff14 25px 26px),
+    repeating-linear-gradient(0deg, transparent 0 25px, #c7aaff14 25px 26px),
+    #251a39;
+}
+.profile-content { position: relative; padding: 0 22px 18px; }
+.profile-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: -27px; margin-bottom: 8px; }
+.profile-top .avatar { border: 4px solid #14121d; font-size: 1.55rem; }
+.profile-content h2 { font-size: 1.48rem; overflow-wrap: anywhere; }
+.profile-content .badges { margin-top: 10px; }
+.profile-bio { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 9px; }
+.joined { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: .87rem; }
+.profile-form { padding: 16px; margin-top: 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); }
+
+@media (max-width: 720px) {
+  .guest-composer, .composer, .post, .profile-content { padding-inline: 15px; }
+  .post-date { margin-left: 0; }
+}
+
+@media (max-width: 365px) {
+  .guest-icon { display: none; }
+}

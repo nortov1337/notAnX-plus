@@ -1,5 +1,5 @@
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.auth import Accounts
 from app.main import create_app
@@ -56,6 +56,8 @@ def test_public_feed_thread_profile_and_session(clients):
     owner, new_client = clients
     reader = new_client()
     author = register(reader, "reader")
+    long_handle = "reader_" + "a" * 17
+    long_user = register(new_client(), long_handle)
     assert reader.patch("/api/me", json={"display_name": "Updated", "bio": "Hello"}).status_code == 200
     first = create_post(reader, "A first post")
     second = create_post(owner, "A second post")
@@ -72,7 +74,10 @@ def test_public_feed_thread_profile_and_session(clients):
     assert [post["id"] for post in first_page["items"]] == [second["id"]]
     assert guest.get(f"/api/posts?before={first_page['next_cursor']}").json()["items"][0]["id"] == first["id"]
     assert guest.get("/api/users/reader").json()["display_name"] == "Updated"
-    assert guest.get("/api/users", params={"q": "@read"}).json()["items"][0]["id"] == author["id"]
+    matching = guest.get("/api/users", params={"q": "@read"}).json()["items"]
+    assert {user["id"] for user in matching} == {author["id"], long_user["id"]}
+    exact = guest.get("/api/users", params={"q": "@" + long_handle}).json()["items"]
+    assert [user["id"] for user in exact] == [long_user["id"]]
     assert guest.get("/api/users/reader/posts").json()["items"][0]["id"] == first["id"]
     assert guest.post("/api/posts", json={"text": "Guest"}).status_code == 401
 
