@@ -49,6 +49,7 @@ class RoleBadge(BaseModel):
     name: str
     color: str
     position: int
+    is_owner: bool
 
 
 class RoleView(RoleBadge):

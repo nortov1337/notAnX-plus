@@ -3,7 +3,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .audit import record_admin_event
-from .models import Role, User
+from .models import OWNER_ROLE_KEY, Role, User
 from .permissions import BASE_PERMISSIONS, EVERYONE, Access
 from .schemas import AdminMember, RoleEdit, RoleView, UserView
 
@@ -24,6 +24,7 @@ class Roles:
             name=role.name,
             color=role.color,
             position=role.position,
+            is_owner=role.is_owner,
             permissions=role.permissions,
             is_default=is_default,
             can_edit=can_edit,
@@ -49,12 +50,15 @@ class Roles:
             raise HTTPException(403, "You can only grant permissions you already have.")
         key = details.name.casefold()
         duplicate = self.db.scalar(select(Role).where(Role.name_key == key))
-        if key == EVERYONE or (duplicate is not None and duplicate.id != getattr(role, "id", None)):
+        if key in {EVERYONE, OWNER_ROLE_KEY} or (duplicate is not None and duplicate.id != getattr(role, "id", None)):
             raise HTTPException(409, "A role with that name already exists.")
 
     def create(self, details: RoleEdit):
         self._validate_details(details)
-        self.db.execute(update(Role).where(Role.position > 0).values(position=Role.position + 1))
+        self.db.execute(
+            update(Role).where(Role.position > 0, Role.name_key != OWNER_ROLE_KEY)
+            .values(position=Role.position + 1)
+        )
         role = Role(
             name=details.name,
             name_key=details.name.casefold(),

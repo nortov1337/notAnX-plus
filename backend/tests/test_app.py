@@ -2,10 +2,14 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.auth import Accounts
+from app.bootstrap import main as bootstrap
+from app.database import Database
 from app.main import create_app
-from app.models import Post, utcnow
+from app.models import OWNER_ROLE_KEY, Post, Role, utcnow
+from app.permissions import ALL_PERMISSIONS
 from app.schemas import SignUp
 from app.settings import Settings
 
@@ -20,7 +24,8 @@ def clients(tmp_path):
         database = app.state.database
         with database.session.begin() as db:
             database.begin_write(db)
-            Accounts(db).create(SignUp(username="owner", display_name="Owner", password=PASSWORD), owner=True)
+            user = Accounts(db).create(SignUp(username="owner", display_name="Owner", password=PASSWORD))
+            user.roles.append(db.scalars(select(Role).where(Role.name_key == OWNER_ROLE_KEY)).one())
         assert owner.post("/api/auth/login", json={"username": "owner", "password": PASSWORD}).status_code == 200
         yield owner, lambda: TestClient(app)
 
@@ -53,6 +58,78 @@ def create_post(client, text, parent_id=None):
     result = client.post("/api/posts", json={"text": text, "parent_id": parent_id})
     assert result.status_code == 201
     return result.json()
+
+
+def test_owner_role_can_only_be_granted_from_cli(clients, monkeypatch):
+    owner, new_client = clients
+    member_client = new_client()
+    member = register(member_client, "second_owner")
+    ordinary = create_role(owner, "Regular")
+    role = owner.get("/api/admin/roles").json()[0]
+    assert role["name"] == "Owner"
+    assert role["is_owner"]
+    assert set(role["permissions"]) == ALL_PERMISSIONS
+    assert not any(role[key] for key in ("can_edit", "can_delete", "can_reorder"))
+    assert assign_roles(owner, member, ordinary).status_code == 200
+    assert assign_roles(owner, member, ordinary, role).status_code == 403
+    path = f"/api/admin/roles/{role['id']}"
+    details = {"name": "Changed", "color": "#ffffff", "permissions": []}
+    assert owner.patch(path, json=details).status_code == 403
+    assert owner.delete(path).status_code == 403
+    assert owner.put("/api/admin/roles/order", json={"role_ids": [ordinary["id"], role["id"]]}).status_code == 409
+    assert owner.post("/api/admin/roles", json={**details, "name": "oWnEr"}).status_code == 409
+    assert owner.patch(f"/api/admin/roles/{ordinary['id']}", json={**details, "name": "oWnEr"}).status_code == 409
+
+    monkeypatch.setenv("NOTANX_DATABASE", str(owner.app.state.database.path))
+    monkeypatch.setattr("sys.argv", ["bootstrap", "grant-owner", "@SECOND_OWNER"])
+    bootstrap()
+    bootstrap()
+
+    updated = member_client.get("/api/me").json()
+    assert updated["is_owner"]
+    assert set(updated["permissions"]) == ALL_PERMISSIONS
+    assert [badge["name"] for badge in updated["roles"]] == ["Owner", "Regular"]
+    assert owner.get("/api/me").json()["is_owner"]
+    assert assign_roles(owner, member, ordinary).status_code == 403
+    items = owner.get("/api/admin/audit", params={"actor": "system:cli"}).json()["items"]
+    assert [item["target"] for item in items] == ["@second_owner"]
+
+    monkeypatch.setattr("sys.argv", ["bootstrap", "grant-owner", "missing"])
+    with pytest.raises(SystemExit) as failure:
+        bootstrap()
+    assert failure.value.code == 1
+    assert owner.get("/api/users/missing").status_code == 404
+
+
+def test_legacy_owner_is_migrated_without_promoting_users_with_old_owner_named_role(tmp_path):
+    path = tmp_path / "legacy.sqlite3"
+    database = Database(path)
+    database.initialize()
+    with database.session.begin() as db:
+        db.execute(Role.__table__.delete())
+        db.connection().exec_driver_sql("ALTER TABLE users ADD COLUMN is_owner BOOLEAN NOT NULL DEFAULT 0")
+        db.connection().exec_driver_sql("CREATE UNIQUE INDEX one_owner ON users (is_owner) WHERE is_owner IS 1")
+        accounts = Accounts(db)
+        owner = accounts.create(SignUp(username="owner", display_name="Original owner", password=PASSWORD))
+        member = accounts.create(SignUp(username="member", display_name="Member", password=PASSWORD))
+        member.roles.append(Role(
+            name="Owner", name_key="owner", color="#aaaaaa", position=1, permissions=["reply"],
+        ))
+        db.connection().exec_driver_sql("UPDATE users SET is_owner = 1 WHERE id = ?", (owner.id,))
+        owner_id = owner.id
+    database.engine.dispose()
+
+    with TestClient(create_app(Settings(database_path=path))) as client:
+        owner = client.post("/api/auth/login", json={"username": "owner", "password": PASSWORD}).json()
+        assert owner["id"] == owner_id
+        assert set(owner["permissions"]) == ALL_PERMISSIONS
+        assert [role["name"] for role in owner["roles"]] == ["Owner"]
+        member = client.get("/api/users/member").json()
+        assert not member["is_owner"]
+        assert [role["name"] for role in member["roles"]] == ["Owner (legacy)"]
+    with TestClient(create_app(Settings(database_path=path))) as client:
+        owner = client.get("/api/users/owner").json()
+        assert [role["name"] for role in owner["roles"]] == ["Owner"]
 
 
 def test_public_feed_thread_profile_and_session(clients):
@@ -146,7 +223,7 @@ def test_roles_respect_hierarchy_and_grant_limits(clients):
         "/api/admin/roles/order", json={"role_ids": [spare["id"], lower["id"], lead_role["id"]]}
     ).status_code == 409
     listed = lead.get("/api/admin/roles").json()
-    assert [role["name"] for role in listed] == ["Lead", "Spare", "Member", "@everyone"]
+    assert [role["name"] for role in listed] == ["Owner", "Lead", "Spare", "Member", "@everyone"]
     everyone = listed[-1]
     patch = {"name": "@everyone", "color": "#aaaaaa", "permissions": ["reply"]}
     assert lead.patch(f"/api/admin/roles/{everyone['id']}", json=patch).status_code == 403

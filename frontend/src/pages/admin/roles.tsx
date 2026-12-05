@@ -61,7 +61,12 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
     <form className="role-editor fields" onSubmit={submit}>
       <div>
         <h2>{role?.name ?? 'New role'}</h2>
-        {!canEdit && <p className="muted locked-note"><LockKeyhole size={15} /> This role is read-only.</p>}
+        {!canEdit && (
+          <p className="muted locked-note">
+            <LockKeyhole size={15} />
+            {role?.is_owner ? 'Owner has all permissions and is assigned from the command line.' : 'This role is read-only.'}
+          </p>
+        )}
         {role?.is_default && <p className="muted">The default role applies to all members.</p>}
       </div>
       <section className="role-properties">

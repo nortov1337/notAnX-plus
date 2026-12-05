@@ -7,6 +7,7 @@ export interface RoleBadge {
   name: string
   color: string
   position: number
+  is_owner: boolean
 }
 
 export interface User {

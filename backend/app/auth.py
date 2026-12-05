@@ -41,18 +41,14 @@ class Accounts:
             statement = statement.where(User.id < before)
         return self.db.scalars(statement.order_by(User.id.desc()).limit(limit)).all()
 
-    def create(self, details: SignUp, *, owner: bool = False):
+    def create(self, details: SignUp):
         if self.by_name(details.username):
             raise HTTPException(409, "This username is already taken.")
-        if owner and self.db.scalar(select(User.id).where(User.is_owner.is_(True))) is not None:
-            raise HTTPException(409, "An owner already exists.")
-
         salt = secrets.token_bytes(16)
         user = User(
             username=details.username,
             display_name=details.display_name,
             password_hash=f"{salt.hex()}:{derive_key(details.password, salt)}",
-            is_owner=owner,
         )
         self.db.add(user)
         self.db.flush()

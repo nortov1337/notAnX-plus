@@ -44,12 +44,14 @@ class Access:
     def can_manage_role(self, role: Role):
         return (
             "manage_roles" in self.permissions
+            and not role.is_owner
             and (self.is_owner or 0 < role.position < self.rank(self.user))
         )
 
     def can_assign_role(self, role: Role):
         return (
             "manage_members" in self.permissions
+            and not role.is_owner
             and role.position > 0
             and (self.is_owner or role.position < self.rank(self.user))
             and set(role.permissions) <= self.permissions

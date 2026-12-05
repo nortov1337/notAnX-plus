@@ -14,12 +14,13 @@ export function Avatar({ user, size = 42 }: { user: Pick<User, 'id' | 'display_n
 }
 
 export function Badges({ user }: { user: User }) {
-  if (!user.is_owner && user.roles.length === 0) return null
+  if (user.roles.length === 0) return null
   return (
     <div className="badges">
-      {user.is_owner && <span className="badge owner-badge"><Crown size={13} /> Owner</span>}
       {user.roles.map((role) => (
-        <span className="badge" key={role.id}><i style={{ backgroundColor: role.color }} />{role.name}</span>
+        <span className={role.is_owner ? 'badge owner-badge' : 'badge'} key={role.id}>
+          {role.is_owner ? <Crown size={13} /> : <i style={{ backgroundColor: role.color }} />}{role.name}
+        </span>
       ))}
     </div>
   )

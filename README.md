@@ -22,11 +22,11 @@ On Linux and macOS, use `python3 -m venv .venv`, `.venv/bin/python`, and `npm`.
 
 ## Owner and roles
 
-From the project root, run these commands in a separate terminal to create the owner account. The command prompts for a password.
+Register a regular account on the site, then grant it the built-in `Owner` role from the command line. From the project root, replace `@username` with that account's username.
 
 ```powershell
 Push-Location backend
-& ..\.venv\Scripts\python.exe -m app.bootstrap owner --name "Owner"
+& ..\.venv\Scripts\python.exe -m app.bootstrap grant-owner '@username'
 Pop-Location
 ```
 
@@ -39,7 +39,9 @@ Sign in with this account and open **Admin**.
 - **Reports** is the moderation queue for posts and replies reported by signed-in members. Deleting content closes its open reports.
 - **Audit log** records role and assignment changes, moderator removals, and dismissed reports from the time the feature is installed.
 
-Each member gets the combined permissions of their assigned roles and `@everyone`. By default, `@everyone` can post, reply, and like posts. Administrative actions require the appropriate permission and are subject to the member's highest role. The owner can manage all roles. The owner account can only be created from the command line.
+Each member gets the combined permissions of their assigned roles and `@everyone`. By default, `@everyone` can post, reply, and like posts. Administrative actions require the appropriate permission and are subject to the member's highest role. `Owner` sits at the top of the hierarchy and includes every permission, including the ability to configure `@everyone`. The site locks the role's settings, order, and membership. Use the same `NOTANX_DATABASE` setting as the server when granting the role.
+
+On upgrade, an existing owner account keeps its login and receives the protected role automatically.
 
 Existing moderators can access **Reports**. The owner can grant **View analytics** and **View audit log** separately through **Roles**.
 

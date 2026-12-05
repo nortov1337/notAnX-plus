@@ -6,6 +6,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
 
+OWNER_ROLE_KEY = "owner"
+OWNER_ROLE_POSITION = 2**53 - 1
+
+
 def utcnow():
     return datetime.now(UTC).replace(tzinfo=None)
 
@@ -26,12 +30,12 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(48))
     bio: Mapped[str] = mapped_column(String(160), default="")
     password_hash: Mapped[str]
-    is_owner: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, lazy="selectin")
 
-
-Index("one_owner", User.is_owner, unique=True, sqlite_where=User.is_owner.is_(True))
+    @property
+    def is_owner(self):
+        return any(role.is_owner for role in self.roles)
 
 
 class Role(Base):
@@ -43,6 +47,10 @@ class Role(Base):
     color: Mapped[str] = mapped_column(String(7))
     position: Mapped[int] = mapped_column(index=True)
     permissions: Mapped[list[str]] = mapped_column(JSON)
+
+    @property
+    def is_owner(self):
+        return self.name_key == OWNER_ROLE_KEY
 
 
 class LoginSession(Base):

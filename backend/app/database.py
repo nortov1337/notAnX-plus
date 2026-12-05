@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import URL, create_engine, event, select, text
+from sqlalchemy import URL, create_engine, event, inspect, select, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
@@ -42,6 +42,7 @@ class Database:
         with self.session.begin() as db:
             self.begin_write(db)
             Base.metadata.create_all(db.connection())
+            self._initialize_owner_role(db)
             if db.scalar(select(Role).where(Role.name_key == EVERYONE)) is None:
                 db.add(
                     Role(
@@ -52,3 +53,42 @@ class Database:
                         permissions=sorted(BASE_PERMISSIONS),
                     )
                 )
+
+    @staticmethod
+    def _initialize_owner_role(db: Session):
+        from .models import OWNER_ROLE_KEY, OWNER_ROLE_POSITION, Role
+        from .permissions import ALL_PERMISSIONS
+
+        columns = inspect(db.connection()).get_columns("users")
+        legacy = any(column["name"] == "is_owner" for column in columns)
+        owner_role = db.scalar(select(Role).where(Role.name_key == OWNER_ROLE_KEY))
+        if legacy and owner_role is not None:
+            # A user-created role could have used the name before it was reserved.
+            taken = set(db.scalars(select(Role.name_key)))
+            name = "Owner (legacy)"
+            suffix = 2
+            while name.casefold() in taken:
+                name = f"Owner (legacy {suffix})"
+                suffix += 1
+            owner_role.name = name
+            owner_role.name_key = name.casefold()
+            db.flush()
+            owner_role = None
+
+        if owner_role is None:
+            owner_role = Role(
+                name="Owner", name_key=OWNER_ROLE_KEY, color="#fbdca0",
+                position=OWNER_ROLE_POSITION, permissions=sorted(ALL_PERMISSIONS),
+            )
+            db.add(owner_role)
+            db.flush()
+        elif set(owner_role.permissions) != ALL_PERMISSIONS:
+            owner_role.permissions = sorted(ALL_PERMISSIONS)
+
+        if legacy:
+            db.execute(text(
+                "INSERT INTO user_roles (user_id, role_id) "
+                "SELECT id, :role_id FROM users WHERE is_owner = 1"
+            ), {"role_id": owner_role.id})
+            db.execute(text("DROP INDEX IF EXISTS one_owner"))
+            db.execute(text("ALTER TABLE users DROP COLUMN is_owner"))
