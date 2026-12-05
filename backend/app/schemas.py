@@ -25,16 +25,29 @@ Permission = Literal[
     "view_analytics", "view_audit_log",
 ]
 Id = Annotated[int, Field(gt=0, le=2**63 - 1)]
+Password = Annotated[str, Field(min_length=1, max_length=128)]
+NewPassword = Annotated[str, Field(min_length=10, max_length=128)]
+SessionId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 
 
 class SignIn(BaseModel):
     username: Username
-    password: Annotated[str, Field(min_length=1, max_length=128)]
+    password: Password
 
 
 class SignUp(SignIn):
     display_name: DisplayName
-    password: Annotated[str, Field(min_length=10, max_length=128)]
+    password: NewPassword
+
+
+class UsernameEdit(BaseModel):
+    username: Username
+    current_password: Password
+
+
+class PasswordEdit(BaseModel):
+    current_password: Password
+    new_password: NewPassword
 
 
 class ProfileEdit(BaseModel):
@@ -99,6 +112,28 @@ class UserView(BaseModel):
 class AccountView(UserView):
     permissions: list[Permission]
     can_access_admin: bool
+
+
+class SessionView(BaseModel):
+    id: SessionId
+    user_agent: str | None
+    current: bool
+    created_at: datetime
+    expires_at: datetime
+
+
+class ExportedPost(BaseModel):
+    id: int
+    parent_id: int | None
+    text: str
+    created_at: datetime
+
+
+class AccountExport(BaseModel):
+    profile: UserView
+    previous_usernames: list[str]
+    posts: list[ExportedPost]
+    liked_post_ids: list[int]
 
 
 class AdminMember(UserView):

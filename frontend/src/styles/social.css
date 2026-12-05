@@ -32,7 +32,7 @@
 .post-action { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; gap: 5px; color: var(--muted); background: none; border: 0; border-radius: 7px; padding: 4px 6px; font-size: .82rem; }
 .post-action:hover:not(:disabled) { color: var(--accent); background: var(--hover); }
 .post-action:disabled:not(.liked) { opacity: .6; }
-.post-action.liked { color: #ff94b6; }
+.post-action.liked { color: var(--liked); }
 .post-action.post-delete { margin-left: auto; }
 .post-action.post-delete:hover { color: var(--danger); }
 .post .failure { margin-inline: 0; }

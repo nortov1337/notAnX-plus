@@ -25,6 +25,14 @@ export interface Account extends User {
   can_access_admin: boolean
 }
 
+export interface LoginSession {
+  id: string
+  user_agent: string | null
+  current: boolean
+  created_at: string
+  expires_at: string
+}
+
 export interface Post {
   id: number
   author: User

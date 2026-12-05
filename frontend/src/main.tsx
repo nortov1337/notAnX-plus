@@ -13,10 +13,14 @@ import { RolesPage } from './pages/admin/roles'
 import { AuthPage } from './pages/auth'
 import { SettingsPage } from './pages/settings'
 import { Feed, Profile, Thread } from './pages/social'
+import { initializeTheme } from './preferences'
 import { SessionProvider } from './session'
 import './styles/base.css'
 import './styles/social.css'
 import './styles/admin.css'
+import './styles/settings.css'
+
+initializeTheme()
 
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>

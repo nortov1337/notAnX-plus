@@ -53,12 +53,20 @@ class Role(Base):
         return self.name_key == OWNER_ROLE_KEY
 
 
+class PreviousUsername(Base):
+    __tablename__ = "previous_usernames"
+
+    username: Mapped[str] = mapped_column(String(24), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
 class LoginSession(Base):
     __tablename__ = "login_sessions"
 
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     expires_at: Mapped[datetime] = mapped_column(index=True)
+    user_agent: Mapped[str | None] = mapped_column(String(512))
     user: Mapped[User] = relationship()
 
 

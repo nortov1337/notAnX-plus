@@ -42,6 +42,9 @@ class Database:
         with self.session.begin() as db:
             self.begin_write(db)
             Base.metadata.create_all(db.connection())
+            session_columns = inspect(db.connection()).get_columns("login_sessions")
+            if all(column["name"] != "user_agent" for column in session_columns):
+                db.execute(text("ALTER TABLE login_sessions ADD COLUMN user_agent VARCHAR(512)"))
             self._initialize_owner_role(db)
             if db.scalar(select(Role).where(Role.name_key == EVERYONE)) is None:
                 db.add(

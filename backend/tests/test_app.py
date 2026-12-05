@@ -4,11 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.auth import Accounts
+from app.auth import COOKIE, Accounts
 from app.bootstrap import main as bootstrap
 from app.database import Database
 from app.main import create_app
-from app.models import OWNER_ROLE_KEY, Post, Role, utcnow
+from app.models import OWNER_ROLE_KEY, LoginSession, Post, Role, utcnow
 from app.permissions import ALL_PERMISSIONS
 from app.schemas import SignUp
 from app.settings import Settings
@@ -58,6 +58,115 @@ def create_post(client, text, parent_id=None):
     result = client.post("/api/posts", json={"text": text, "parent_id": parent_id})
     assert result.status_code == 201
     return result.json()
+
+
+def test_username_changes_keep_public_links_and_reserve_old_names(clients):
+    owner, new_client = clients
+    member = new_client()
+    account = register(member, "reader")
+    post = create_post(member, "A post")
+    details = {"username": "New_Reader", "current_password": PASSWORD}
+    path = "/api/me/username"
+
+    assert member.patch(path, json={**details, "current_password": "wrong"}).status_code == 403
+    assert member.patch(path, json={**details, "username": "owner"}).status_code == 409
+    updated = member.patch(path, json=details).json()
+    assert updated["id"] == account["id"]
+    assert updated["username"] == "new_reader"
+    assert member.get("/api/me").json()["username"] == "new_reader"
+    assert owner.get("/api/users/reader").json()["username"] == "new_reader"
+    assert owner.get("/api/users/reader/posts").json()["items"][0]["id"] == post["id"]
+
+    guest = new_client()
+    assert guest.post("/api/auth/login", json={"username": "reader", "password": PASSWORD}).status_code == 401
+    assert guest.post("/api/auth/register", json={
+        "username": "reader", "display_name": "Another reader", "password": PASSWORD,
+    }).status_code == 409
+    assert owner.patch(path, json={**details, "username": "reader"}).status_code == 409
+    assert member.patch(path, json={**details, "username": "reader"}).json()["username"] == "reader"
+    assert guest.get("/api/users/new_reader").json()["id"] == account["id"]
+
+
+def test_manage_sessions_and_rotate_password(clients):
+    owner, new_client = clients
+    member = new_client()
+    register(member, "reader")
+    login = {"username": "reader", "password": PASSWORD}
+
+    def sign_in():
+        client = new_client()
+        assert client.post("/api/auth/login", json=login, headers={"User-Agent": "Firefox/145"}).status_code == 200
+        return client
+
+    sessions_path = "/api/me/sessions"
+    other, third = sign_in(), sign_in()
+    current = next(row for row in member.get(sessions_path).json() if row["current"])
+    other_session = next(row for row in other.get(sessions_path).json() if row["current"])
+    owner_session = owner.get(sessions_path).json()[0]
+    assert other_session["user_agent"] == "Firefox/145"
+    assert member.delete(f"{sessions_path}/{owner_session['id']}").status_code == 404
+    assert member.delete(f"{sessions_path}/{current['id']}").status_code == 409
+    assert member.delete(f"{sessions_path}/{other_session['id']}").status_code == 204
+    assert other.get("/api/me").status_code == 401
+    assert third.get("/api/me").status_code == 200
+    assert member.delete(sessions_path).status_code == 204
+    assert third.get("/api/me").status_code == 401
+    assert member.get(sessions_path).json() == [current]
+
+    other = sign_in()
+    old_token = member.cookies.get(COOKIE)
+    path = "/api/me/password"
+    details = {"current_password": PASSWORD, "new_password": "a-new-password"}
+    assert member.put(path, json={**details, "current_password": "wrong"}).status_code == 403
+    assert member.put(path, json={**details, "new_password": PASSWORD}).status_code == 422
+    assert other.get("/api/me").status_code == 200
+    assert member.put(path, json=details).status_code == 204
+    assert member.cookies.get(COOKIE) != old_token
+    assert member.get("/api/me").status_code == 200
+    assert other.get("/api/me").status_code == 401
+    assert new_client().get("/api/me", headers={"Cookie": f"{COOKIE}={old_token}"}).status_code == 401
+    assert other.post("/api/auth/login", json=login).status_code == 401
+    assert other.post("/api/auth/login", json={**login, "password": details["new_password"]}).status_code == 200
+    assert owner.get("/api/me").status_code == 200
+
+
+def test_account_export_only_contains_the_members_data(clients):
+    owner, new_client = clients
+    member = new_client()
+    register(member, "reader")
+    owner_post = create_post(owner, "Owner post")
+    own_post = create_post(member, "Reader post")
+    reply = create_post(member, "Reader reply", owner_post["id"])
+    removed = create_post(member, "Removed")
+    assert member.delete(f"/api/posts/{removed['id']}").status_code == 204
+    assert member.put(f"/api/posts/{owner_post['id']}/like").status_code == 200
+    assert member.patch("/api/me/username", json={"username": "renamed", "current_password": PASSWORD}).status_code == 200
+
+    path = "/api/me/export"
+    assert new_client().get(path).status_code == 401
+    response = member.get(path)
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-disposition"] == 'attachment; filename="notanx-account.json"'
+    export = response.json()
+    assert export["profile"]["username"] == "renamed"
+    assert "password_hash" not in export["profile"]
+    assert export["previous_usernames"] == ["reader"]
+    assert [post["id"] for post in export["posts"]] == [own_post["id"], reply["id"]]
+    assert export["liked_post_ids"] == [owner_post["id"]]
+
+
+def test_legacy_sessions_stay_active_after_database_upgrade(clients):
+    owner, _ = clients
+    database = owner.app.state.database
+    with database.engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE login_sessions DROP COLUMN user_agent")
+    database.initialize()
+    with database.session.begin() as db:
+        assert db.scalars(select(LoginSession)).one().user_agent is None
+    sessions = owner.get("/api/me/sessions").json()
+    assert len(sessions) == 1
+    assert sessions[0]["current"]
+    assert sessions[0]["user_agent"] is None
 
 
 def test_owner_role_can_only_be_granted_from_cli(clients, monkeypatch):

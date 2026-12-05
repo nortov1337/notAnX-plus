@@ -29,7 +29,7 @@ def feed(
 def profile_posts(
     username: str, db: Db, access: Viewer, before: Id | None = None, limit: Limit = 20
 ) -> Page[PostView]:
-    user = Accounts(db).by_name(username)
+    user = Accounts(db).public_profile(username)
     if user is None:
         raise HTTPException(404, "User not found.")
     return Posts(db, access).page(before, limit, author_id=user.id)

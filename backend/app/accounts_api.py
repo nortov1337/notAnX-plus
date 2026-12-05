@@ -6,7 +6,10 @@ from .auth import COOKIE, Accounts
 from .dependencies import Db, SignedIn
 from .models import User
 from .permissions import ADMIN_PERMISSIONS, Access
-from .schemas import AccountView, Id, Page, ProfileEdit, SignIn, SignUp, UserView
+from .schemas import (
+    AccountExport, AccountView, Id, Page, PasswordEdit, ProfileEdit, SessionId, SessionView,
+    SignIn, SignUp, UsernameEdit, UserView,
+)
 
 
 router = APIRouter()
@@ -26,20 +29,22 @@ def open_session(user: User, db: Db, request: Request, response: Response):
         request.cookies.get(COOKIE),
         response,
         secure=request.app.state.settings.secure_cookie,
+        user_agent=request.headers.get("user-agent", ""),
     )
-    return account_view(Access(db, user))
 
 
 @router.post("/auth/register", status_code=201)
 def register(details: SignUp, db: Db, request: Request, response: Response) -> AccountView:
     user = Accounts(db).create(details)
-    return open_session(user, db, request, response)
+    open_session(user, db, request, response)
+    return account_view(Access(db, user))
 
 
 @router.post("/auth/login")
 def login(details: SignIn, db: Db, request: Request, response: Response) -> AccountView:
     user = Accounts(db).authenticate(details)
-    return open_session(user, db, request, response)
+    open_session(user, db, request, response)
+    return account_view(Access(db, user))
 
 
 @router.post("/auth/logout", status_code=204)
@@ -60,6 +65,39 @@ def edit_profile(details: ProfileEdit, access: SignedIn) -> AccountView:
     return account_view(access)
 
 
+@router.patch("/me/username")
+def edit_username(details: UsernameEdit, db: Db, access: SignedIn) -> AccountView:
+    Accounts(db).change_username(access.user, details.username, details.current_password)
+    return account_view(access)
+
+
+@router.put("/me/password", status_code=204)
+def edit_password(details: PasswordEdit, db: Db, access: SignedIn, request: Request, response: Response):
+    Accounts(db).change_password(access.user, details)
+    open_session(access.user, db, request, response)
+
+
+@router.get("/me/sessions")
+def sessions(db: Db, access: SignedIn, request: Request) -> list[SessionView]:
+    return Accounts(db).sessions(access.user, request.cookies[COOKIE])
+
+
+@router.delete("/me/sessions", status_code=204)
+def revoke_other_sessions(db: Db, access: SignedIn, request: Request):
+    Accounts(db).revoke_other_sessions(access.user, request.cookies[COOKIE])
+
+
+@router.delete("/me/sessions/{session_id}", status_code=204)
+def revoke_session(session_id: SessionId, db: Db, access: SignedIn, request: Request):
+    Accounts(db).revoke_session(access.user, request.cookies[COOKIE], session_id)
+
+
+@router.get("/me/export")
+def export_account(db: Db, access: SignedIn, response: Response) -> AccountExport:
+    response.headers["Content-Disposition"] = 'attachment; filename="notanx-account.json"'
+    return Accounts(db).export(access.user)
+
+
 @router.get("/users")
 def list_users(
     db: Db,
@@ -76,7 +114,7 @@ def list_users(
 
 @router.get("/users/{username}")
 def profile(username: str, db: Db) -> UserView:
-    user = Accounts(db).by_name(username)
+    user = Accounts(db).public_profile(username)
     if user is None:
         raise HTTPException(404, "User not found.")
     return UserView.from_user(user)

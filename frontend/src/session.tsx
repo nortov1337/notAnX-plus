@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { api, ApiError, messageOf, send } from './api'
 import type { Account } from './types'
 
@@ -7,7 +7,7 @@ interface Session {
   account: Account | null
   loading: boolean
   error: string
-  setAccount: (account: Account | null) => void
+  setAccount: Dispatch<SetStateAction<Account | null>>
   refresh: () => Promise<void>
   logout: () => Promise<void>
 }

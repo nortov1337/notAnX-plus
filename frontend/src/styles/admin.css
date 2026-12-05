@@ -141,7 +141,7 @@
   padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
   font-size: .8rem; color: var(--muted);
 }
-.report-status.open { color: #f1d29a; }
+.report-status.open { color: var(--report-open); }
 .report-status.removed { color: var(--accent); }
 .reported-content { padding: 9px 11px; border-inline-start: 2px solid var(--accent); background: var(--surface); border-radius: 0 7px 7px 0; }
 .reported-content p { margin-top: 4px; white-space: pre-wrap; }
