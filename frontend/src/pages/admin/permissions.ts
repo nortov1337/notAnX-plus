@@ -1,25 +1,28 @@
 import type { Permission } from '../../types'
 
 interface PermissionGroup {
+  id: 'posts' | 'admin'
   name: string
   options: { id: Permission; label: string; description: string }[]
 }
 
 export const permissionGroups: PermissionGroup[] = [
   {
-    name: 'Публикации',
+    id: 'posts',
+    name: 'Posts',
     options: [
-      { id: 'publish', label: 'Писать посты', description: 'Создавать публикации в ленте.' },
-      { id: 'reply', label: 'Отвечать', description: 'Участвовать в обсуждениях.' },
-      { id: 'like', label: 'Ставить отметки', description: 'Добавлять и убирать свои отметки «Нравится».' },
+      { id: 'publish', label: 'Write posts', description: 'Create posts in the feed.' },
+      { id: 'reply', label: 'Reply', description: 'Take part in discussions.' },
+      { id: 'like', label: 'Like posts', description: 'Add or remove your likes.' },
     ],
   },
   {
-    name: 'Управление',
+    id: 'admin',
+    name: 'Admin',
     options: [
-      { id: 'moderate_posts', label: 'Модерировать публикации', description: 'Удалять посты и ответы участников ниже по иерархии.' },
-      { id: 'manage_members', label: 'Назначать роли', description: 'Менять роли участников ниже по иерархии.' },
-      { id: 'manage_roles', label: 'Управлять ролями', description: 'Создавать роли и настраивать роли ниже своей.' },
+      { id: 'moderate_posts', label: 'Moderate posts', description: 'Delete posts and replies from members below you in the role hierarchy.' },
+      { id: 'manage_members', label: 'Assign roles', description: 'Change roles for members below you in the role hierarchy.' },
+      { id: 'manage_roles', label: 'Manage roles', description: 'Create roles and configure roles below your own.' },
     ],
   },
 ]

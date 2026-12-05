@@ -37,8 +37,8 @@ createRoot(document.getElementById('root')!).render(
             </Route>
           </Route>
           <Route path="*" element={
-            <Empty icon={<Compass size={26} />} title="Страница не найдена">
-              <Link className="text-button" to="/">К ленте</Link>
+            <Empty icon={<Compass size={26} />} title="Page not found">
+              <Link className="text-button" to="/">Back to feed</Link>
             </Empty>
           } />
         </Route>

@@ -13,14 +13,14 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     })
   } catch (error) {
     if (options.signal?.aborted) throw error
-    throw new ApiError(0, 'Нет связи с сервером. Попробуйте ещё раз.')
+    throw new ApiError(0, 'Can\'t reach the server. Try again.')
   }
   if (response.status === 204) return undefined as T
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     const detail = body?.detail
-    const message = typeof detail === 'string' ? detail : 'Проверьте данные и попробуйте ещё раз.'
-    throw new ApiError(response.status, response.status >= 500 ? 'На сервере произошла ошибка.' : message)
+    const message = typeof detail === 'string' ? detail : 'Check your input and try again.'
+    throw new ApiError(response.status, response.status >= 500 ? 'Something went wrong on the server.' : message)
   }
   return body as T
 }
@@ -30,5 +30,5 @@ export function send<T>(path: string, method: string, data?: unknown) {
 }
 
 export function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : 'Не удалось выполнить действие.'
+  return error instanceof Error ? error.message : 'Something went wrong.'
 }

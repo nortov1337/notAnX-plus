@@ -15,7 +15,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 @router.get("/roles")
 def list_roles(db: Db, access: SignedIn) -> list[RoleView]:
     if not access.permissions.intersection({"manage_roles", "manage_members"}):
-        raise HTTPException(403, "У вашей роли нет доступа к настройкам ролей.")
+        raise HTTPException(403, "You do not have access to role settings.")
     roles = Roles(db, access)
     return [roles.view(role) for role in roles.ordered()]
 
@@ -66,5 +66,5 @@ def set_member_roles(member_id: Id, details: MemberRoles, db: Db, access: Signed
     access.require("manage_members")
     member = db.get(User, member_id)
     if member is None:
-        raise HTTPException(404, "Участник не найден.")
+        raise HTTPException(404, "Member not found.")
     return Roles(db, access).set_member_roles(member, details.role_ids)

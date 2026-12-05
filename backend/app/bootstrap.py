@@ -15,14 +15,14 @@ def main():
     parser.add_argument("username")
     parser.add_argument("--name", required=True)
     args = parser.parse_args()
-    password = getpass("Пароль (от 10 до 128 символов): ")
-    if password != getpass("Повторите пароль: "):
-        parser.exit(1, "Пароли не совпадают.\n")
+    password = getpass("Password (10 to 128 characters): ")
+    if password != getpass("Confirm password: "):
+        parser.exit(1, "Passwords do not match.\n")
 
     try:
         details = SignUp(username=args.username, display_name=args.name, password=password)
     except ValidationError:
-        parser.exit(1, "Проверьте имя, ник и длину пароля.\n")
+        parser.exit(1, "Check the display name, username, and password length.\n")
 
     database = Database(Settings.from_environment().database_path)
     database.initialize()
@@ -32,7 +32,7 @@ def main():
             Accounts(db).create(details, owner=True)
     except HTTPException as error:
         parser.exit(1, f"{error.detail}\n")
-    print(f"Владелец @{details.username} создан.")
+    print(f"Created owner account @{details.username}.")
 
 
 if __name__ == "__main__":

@@ -35,9 +35,9 @@ class Access:
 
     def require(self, permission: str):
         if self.user is None:
-            raise HTTPException(401, "Войдите в аккаунт.")
+            raise HTTPException(401, "Sign in to continue.")
         if permission not in self.permissions:
-            raise HTTPException(403, "У вашей роли нет этого разрешения.")
+            raise HTTPException(403, "Your role does not grant this permission.")
 
     def can_manage_role(self, role: Role):
         return (

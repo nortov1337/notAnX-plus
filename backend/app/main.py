@@ -38,7 +38,7 @@ def create_app(settings: Settings | None = None):
         origin = request.headers.get("origin")
         host_origin = f"{request.url.scheme}://{request.url.netloc}"
         if request.method not in READ_METHODS and origin and origin != host_origin:
-            return JSONResponse({"detail": "Запрос с другого сайта отклонён."}, status_code=403)
+            return JSONResponse({"detail": "Cross-origin request rejected."}, status_code=403)
         response = await call_next(request)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None):
         @app.get("/{path:path}", include_in_schema=False)
         def frontend_route(path: str):
             if path == "api" or path.startswith("api/"):
-                raise HTTPException(404, "Маршрут не найден.")
+                raise HTTPException(404, "Route not found.")
             return FileResponse(frontend / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app

@@ -7,9 +7,9 @@ import { useSession } from '../../session'
 import type { Permission, Post } from '../../types'
 
 const sections = [
-  { path: 'roles', label: 'Роли', permission: 'manage_roles', icon: Shield },
-  { path: 'members', label: 'Участники', permission: 'manage_members', icon: UsersRound },
-  { path: 'posts', label: 'Публикации', permission: 'moderate_posts', icon: AudioLines },
+  { path: 'roles', label: 'Roles', permission: 'manage_roles', icon: Shield },
+  { path: 'members', label: 'Members', permission: 'manage_members', icon: UsersRound },
+  { path: 'posts', label: 'Posts', permission: 'moderate_posts', icon: AudioLines },
 ] satisfies { path: string; label: string; permission: Permission; icon: typeof Shield }[]
 
 export function AdminFrame() {
@@ -21,10 +21,10 @@ export function AdminFrame() {
 
   return (
     <>
-      <header className="page-header"><h1>Панель управления</h1></header>
+      <header className="page-header"><h1>Admin dashboard</h1></header>
       {tabs.length === 0
-        ? <Empty icon={<Shield size={26} />} title="Доступ ограничен"><Link className="text-button" to="/">К ленте</Link></Empty>
-        : <nav className="admin-tabs" aria-label="Разделы управления">
+        ? <Empty icon={<Shield size={26} />} title="Access restricted"><Link className="text-button" to="/">Back to feed</Link></Empty>
+        : <nav className="admin-tabs" aria-label="Admin sections">
           {tabs.map(({ path, label, icon: Icon }) => (
             <NavLink to={path} key={path}><Icon size={18} />{label}</NavLink>
           ))}
@@ -52,9 +52,9 @@ export function ModerationPage() {
   return (
     <>
       <div className="admin-heading moderation-heading">
-        <div><h2>Публикации</h2><p className="muted">Последние посты и ответы сообщества.</p></div>
+        <div><h2>Posts</h2><p className="muted">Latest posts and replies from the community.</p></div>
       </div>
-      <PostsList posts={posts} empty={<Empty icon={<AudioLines size={26} />} title="Публикаций пока нет" />} />
+      <PostsList posts={posts} empty={<Empty icon={<AudioLines size={26} />} title="No posts yet" />} />
     </>
   )
 }

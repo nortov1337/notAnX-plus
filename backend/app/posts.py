@@ -65,13 +65,13 @@ class Posts:
     def existing(self, post_id: int, *, allow_deleted=False):
         post = self.db.get(Post, post_id)
         if post is None or (post.deleted_at is not None and not allow_deleted):
-            raise HTTPException(404, "Публикация не найдена.")
+            raise HTTPException(404, "Post not found.")
         return post
 
     def view(self, post_id: int):
         row = self.db.execute(self._rows().where(Post.id == post_id)).one_or_none()
         if row is None:
-            raise HTTPException(404, "Публикация не найдена.")
+            raise HTTPException(404, "Post not found.")
         return self._view(*row)
 
     def create(self, details: PostCreate):
@@ -101,7 +101,7 @@ class Posts:
     def remove(self, post_id: int):
         post = self.existing(post_id, allow_deleted=True)
         if not self._can_delete(post):
-            raise HTTPException(403, "Вы не можете удалить эту публикацию.")
+            raise HTTPException(403, "You cannot delete this post.")
         if post.deleted_at is None:
             post.deleted_at = utcnow()
             post.text = ""

@@ -23,7 +23,7 @@ def profile_posts(
 ) -> Page[PostView]:
     user = Accounts(db).by_name(username)
     if user is None:
-        raise HTTPException(404, "Пользователь не найден.")
+        raise HTTPException(404, "User not found.")
     return Posts(db, access).page(before, limit, author_id=user.id)
 
 

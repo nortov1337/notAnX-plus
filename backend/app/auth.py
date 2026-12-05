@@ -41,9 +41,9 @@ class Accounts:
 
     def create(self, details: SignUp, *, owner: bool = False):
         if self.by_name(details.username):
-            raise HTTPException(409, "Это имя пользователя уже занято.")
+            raise HTTPException(409, "This username is already taken.")
         if owner and self.db.scalar(select(User.id).where(User.is_owner.is_(True))) is not None:
-            raise HTTPException(409, "Владелец уже создан.")
+            raise HTTPException(409, "An owner already exists.")
 
         salt = secrets.token_bytes(16)
         user = User(
@@ -61,7 +61,7 @@ class Accounts:
         salt, expected = user.password_hash.split(":") if user else ("00" * 16, "0" * 128)
         actual = derive_key(details.password, bytes.fromhex(salt))
         if not hmac.compare_digest(actual, expected) or user is None:
-            raise HTTPException(401, "Неверное имя пользователя или пароль.")
+            raise HTTPException(401, "Incorrect username or password.")
         return user
 
     def from_token(self, token: str | None):

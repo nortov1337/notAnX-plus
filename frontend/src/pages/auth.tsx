@@ -40,31 +40,31 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   return (
     <div className="auth-page">
       <div className="auth-panel">
-        <h1>{register ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
+        <h1>{register ? 'Create an account' : 'Sign in'}</h1>
         <form className="fields" onSubmit={submit}>
           {register && (
-            <label>Отображаемое имя
+            <label>Display name
               <input required maxLength={48} autoComplete="nickname" value={name} onChange={(event) => setName(event.target.value)} />
             </label>
           )}
           <div className="field">
-            <label htmlFor="auth-handle">Имя пользователя</label>
+            <label htmlFor="auth-handle">Username</label>
             <input
               id="auth-handle"
               required
               maxLength={24}
               pattern="[a-zA-Z0-9_]{3,24}"
-              title="От 3 до 24 латинских букв, цифр или знаков подчёркивания"
+              title="3 to 24 letters (A–Z), digits, or underscores"
               autoComplete="username"
               autoCapitalize="none"
               aria-describedby={register ? 'auth-handle-help' : undefined}
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />
-            {register && <small id="auth-handle-help">3–24 латинских буквы, цифры или знак подчёркивания.</small>}
+            {register && <small id="auth-handle-help">Use 3–24 letters (A–Z), digits, or underscores.</small>}
           </div>
           <div className="field">
-            <label htmlFor="auth-password">Пароль</label>
+            <label htmlFor="auth-password">Password</label>
             <input
               id="auth-password"
               required
@@ -76,17 +76,17 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            {register && <small id="auth-password-help">Минимум 10 символов.</small>}
+            {register && <small id="auth-password-help">At least 10 characters.</small>}
           </div>
           <Failure error={error} />
           <button className="button primary" disabled={busy || (register && !name.trim())}>
-            {busy ? 'Подождите…' : register ? 'Зарегистрироваться' : 'Войти'}
+            {busy ? 'Please wait…' : register ? 'Sign up' : 'Sign in'}
           </button>
         </form>
         <p className="auth-switch">
-          {register ? 'Уже есть аккаунт? ' : 'Ещё нет аккаунта? '}
+          {register ? 'Already have an account? ' : 'Need an account? '}
           <Link className="text-button" to={register ? '/login' : '/register'} state={location.state}>
-            {register ? 'Войти' : 'Зарегистрироваться'}
+            {register ? 'Sign in' : 'Sign up'}
           </Link>
         </p>
       </div>

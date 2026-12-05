@@ -28,7 +28,7 @@ def get_access(request: Request, db: Db):
 
 def signed_in(access: Annotated[Access, Depends(get_access)]):
     if access.user is None:
-        raise HTTPException(401, "Войдите в аккаунт.")
+        raise HTTPException(401, "Sign in to continue.")
     return access
 
 

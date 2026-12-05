@@ -60,23 +60,23 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
   return (
     <form className="role-editor fields" onSubmit={submit}>
       <div>
-        <h2>{role?.name ?? 'Новая роль'}</h2>
-        {!canEdit && <p className="muted locked-note"><LockKeyhole size={15} /> Роль доступна для просмотра.</p>}
-        {role?.is_default && <p className="muted">Базовая роль действует для всех участников.</p>}
+        <h2>{role?.name ?? 'New role'}</h2>
+        {!canEdit && <p className="muted locked-note"><LockKeyhole size={15} /> This role is read-only.</p>}
+        {role?.is_default && <p className="muted">The default role applies to all members.</p>}
       </div>
       <section className="role-properties">
-        <label>Название
+        <label>Name
           <input required maxLength={32} value={name} disabled={!canEdit || role?.is_default || busy} onChange={(event) => setName(event.target.value)} />
         </label>
-        <label>Цвет
+        <label>Color
           <span className="color-field">
             <input type="color" value={color} disabled={!canEdit || busy} onChange={(event) => setColor(event.target.value)} />
             <span className="muted" aria-hidden="true">{color}</span>
           </span>
         </label>
       </section>
-      {permissionGroups.filter((group) => !role?.is_default || group.name === 'Публикации').map((group) => (
-        <fieldset className="permissions" key={group.name}>
+      {permissionGroups.filter((group) => !role?.is_default || group.id === 'posts').map((group) => (
+        <fieldset className="permissions" key={group.id}>
           <legend>{group.name}</legend>
           {group.options.map((option) => {
             const checked = permissions.includes(option.id)
@@ -98,29 +98,29 @@ function RoleEditor({ role, onSave, onDelete, onCancel }: {
         </fieldset>
       ))}
       <Failure error={error} />
-      {canEdit && !canSavePermissions && <p className="muted">Чтобы сохранить роль, уберите разрешения, которых у вас нет.</p>}
+      {canEdit && !canSavePermissions && <p className="muted">Remove any permissions you do not have before saving this role.</p>}
       {canEdit && (
         <div className="form-actions role-actions">
           <button className="button primary" disabled={!dirty || busy || !name.trim() || !canSavePermissions}>
-            {busy ? 'Подождите…' : role ? 'Сохранить' : 'Создать роль'}
+            {busy ? 'Please wait…' : role ? 'Save' : 'Create role'}
           </button>
-          {!role && <button type="button" className="button secondary" onClick={onCancel}>Отмена</button>}
+          {!role && <button type="button" className="button secondary" onClick={onCancel}>Cancel</button>}
           {role?.can_delete && (
             <button
               type="button" className="button secondary danger-outline" disabled={busy}
               aria-expanded={confirmDelete} onClick={() => setConfirmDelete(!confirmDelete)}
-            >Удалить роль</button>
+            >Delete role</button>
           )}
         </div>
       )}
       {confirmDelete && role && (
         <div className="confirmation">
-          <span>Роль будет снята со всех участников.</span>
+          <span>This role will be removed from all members.</span>
           <button className="button danger" type="button" disabled={busy} onClick={() => run(async () => {
             await send('/admin/roles/' + role.id, 'DELETE')
             onDelete(role.id)
-          })}>Подтвердить удаление</button>
-          <button className="text-button" type="button" onClick={() => setConfirmDelete(false)}>Отмена</button>
+          })}>Confirm deletion</button>
+          <button className="text-button" type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
         </div>
       )}
     </form>
@@ -163,15 +163,15 @@ export function RolesPage() {
   return (
     <section className="admin-content">
       <div className="admin-heading">
-        <div><h2>Роли</h2><p className="muted">Порядок ролей определяет, кем можно управлять.</p></div>
-        {canManage && <button className="button primary" onClick={() => setSelected('new')}><Plus size={17} /> Новая роль</button>}
+        <div><h2>Roles</h2><p className="muted">Role order determines which members you can manage.</p></div>
+        {canManage && <button className="button primary" onClick={() => setSelected('new')}><Plus size={17} /> New role</button>}
       </div>
       <Failure error={roles.error} retry={roles.refresh} />
       <Failure error={orderError} />
       {roles.loading && !roles.data && <Loading />}
       {roles.data && (
         <div className="role-layout">
-          <div className="role-list" aria-label="Иерархия ролей">
+          <div className="role-list" aria-label="Role hierarchy">
             {roles.data.map((role) => {
               const index = movable.findIndex((item) => item.id === role.id)
               const current = selected !== 'new' && active?.id === role.id
@@ -182,8 +182,8 @@ export function RolesPage() {
                   </button>
                   {role.can_reorder && (
                     <div className="role-order">
-                      <button title="Выше" aria-label={role.name + ': поднять выше'} disabled={orderBusy || roles.loading || index <= 0} onClick={() => move(role, -1)}>Выше</button>
-                      <button title="Ниже" aria-label={role.name + ': опустить ниже'} disabled={orderBusy || roles.loading || index >= movable.length - 1} onClick={() => move(role, 1)}>Ниже</button>
+                      <button title="Move up" aria-label={role.name + ': move up'} disabled={orderBusy || roles.loading || index <= 0} onClick={() => move(role, -1)}>Move up</button>
+                      <button title="Move down" aria-label={role.name + ': move down'} disabled={orderBusy || roles.loading || index >= movable.length - 1} onClick={() => move(role, 1)}>Move down</button>
                     </div>
                   )}
                 </div>
@@ -203,7 +203,7 @@ export function RolesPage() {
               onCancel={() => setSelected(undefined)}
             />
           )}
-          {selected !== 'new' && !active && <Empty icon={<Grip size={24} />} title="Ролей пока нет" />}
+          {selected !== 'new' && !active && <Empty icon={<Grip size={24} />} title="No roles yet" />}
         </div>
       )}
     </section>

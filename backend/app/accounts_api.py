@@ -78,5 +78,5 @@ def list_users(
 def profile(username: str, db: Db) -> UserView:
     user = Accounts(db).by_name(username)
     if user is None:
-        raise HTTPException(404, "Пользователь не найден.")
+        raise HTTPException(404, "User not found.")
     return UserView.from_user(user)

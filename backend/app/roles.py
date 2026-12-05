@@ -33,23 +33,23 @@ class Roles:
     def _editable(self, role_id: int):
         role = self.db.get(Role, role_id)
         if role is None:
-            raise HTTPException(404, "Роль не найдена.")
+            raise HTTPException(404, "Role not found.")
         if not self.access.can_manage_role(role):
-            raise HTTPException(403, "Эта роль находится вне вашей зоны управления.")
+            raise HTTPException(403, "You cannot manage this role.")
         return role
 
     def _validate_details(self, details: RoleEdit, role: Role | None = None):
         if role is not None and role.position == 0:
             if details.name != EVERYONE or not details.permissions <= BASE_PERMISSIONS:
-                raise HTTPException(422, "Для @everyone доступны только базовые разрешения.")
+                raise HTTPException(422, "Only basic permissions can be assigned to @everyone.")
             return
 
         if not details.permissions <= self.access.permissions:
-            raise HTTPException(403, "Можно выдавать только разрешения, которые есть у вас.")
+            raise HTTPException(403, "You can only grant permissions you already have.")
         key = details.name.casefold()
         duplicate = self.db.scalar(select(Role).where(Role.name_key == key))
         if key == EVERYONE or (duplicate is not None and duplicate.id != getattr(role, "id", None)):
-            raise HTTPException(409, "Роль с таким именем уже существует.")
+            raise HTTPException(409, "A role with that name already exists.")
 
     def create(self, details: RoleEdit):
         self._validate_details(details)
@@ -77,7 +77,7 @@ class Roles:
     def remove(self, role_id: int):
         role = self._editable(role_id)
         if role.position == 0:
-            raise HTTPException(403, "Базовую роль удалить нельзя.")
+            raise HTTPException(403, "The default role cannot be deleted.")
         self.db.delete(role)
 
     def reorder(self, role_ids: list[int]):
@@ -87,7 +87,7 @@ class Roles:
             if role.position > 0 and self.access.can_manage_role(role)
         }
         if len(role_ids) != len(movable) or set(role_ids) != movable.keys():
-            raise HTTPException(409, "Список доступных ролей изменился. Обновите страницу.")
+            raise HTTPException(409, "The list of available roles has changed. Refresh the page.")
 
         positions = sorted((role.position for role in movable.values()), reverse=True)
         for role_id, position in zip(role_ids, positions, strict=True):
@@ -106,11 +106,11 @@ class Roles:
 
     def set_member_roles(self, member: User, role_ids: set[int]):
         if not self.access.can_act_on(member, "manage_members"):
-            raise HTTPException(403, "Вы не можете менять роли этого пользователя.")
+            raise HTTPException(403, "You cannot change this member's roles.")
 
         assignable = set(self.assignable())
         current = {role.id for role in member.roles}
         if not (current ^ role_ids) <= assignable:
-            raise HTTPException(403, "Можно менять только доступные вам роли.")
+            raise HTTPException(403, "You can only change roles you can manage.")
         member.roles = [role for role in self.ordered() if role.id in role_ids]
         return self.member_view(member, sorted(assignable))

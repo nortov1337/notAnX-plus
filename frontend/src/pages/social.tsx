@@ -14,11 +14,11 @@ export function Feed() {
   const posts = usePage<Post>('/posts')
   return (
     <>
-      <header className="page-header"><h1>Лента</h1><p>Последние публикации сообщества</p></header>
+      <header className="page-header"><h1>Feed</h1><p>Latest community posts</p></header>
       <Composer onPost={posts.refresh} focus={query.has('compose')} />
       <PostsList posts={posts} empty={
-        <Empty icon={<AudioLines size={27} />} title="В ленте пока тихо">
-          Здесь появятся первые публикации.
+        <Empty icon={<AudioLines size={27} />} title="The feed is quiet">
+          New posts will appear here.
         </Empty>
       } />
     </>
@@ -34,8 +34,8 @@ export function Thread() {
   return (
     <>
       <header className="page-header header-inline">
-        <h1>Обсуждение</h1>
-        <Link className="text-button" to={post?.parent_id ? '/posts/' + post.parent_id : '/'}>{post?.parent_id ? 'К предыдущему посту' : 'К ленте'}</Link>
+        <h1>Discussion</h1>
+        <Link className="text-button" to={post?.parent_id ? '/posts/' + post.parent_id : '/'}>{post?.parent_id ? 'Back to parent post' : 'Back to feed'}</Link>
       </header>
       <Failure error={thread.error} retry={thread.refresh} />
       {thread.loading && !post && <Loading />}
@@ -51,7 +51,7 @@ export function Thread() {
             thread.update((current) => ({ ...current, replies: current.replies + 1 }))
             replies.refresh()
           }} />}
-          <PostsList posts={replies} keepDeleted empty={<Empty icon={<MessageCircle size={26} />} title="Ответов пока нет" />} />
+          <PostsList posts={replies} keepDeleted empty={<Empty icon={<MessageCircle size={26} />} title="No replies yet" />} />
         </>
       )}
     </>
@@ -64,13 +64,13 @@ export function People() {
   const people = usePage<User>('/users?q=' + encodeURIComponent(search))
   return (
     <>
-      <header className="page-header"><h1>Люди</h1><p>Участники сообщества</p></header>
+      <header className="page-header"><h1>People</h1><p>Community members</p></header>
       <div className="page-section search-section">
         <SearchForm key={search} initial={search} onSearch={(value) => setQuery(value ? { q: value } : {})} />
       </div>
       <Failure error={people.error} retry={people.refresh} />
       {people.loading && !people.data && <Loading />}
-      {people.data?.items.length === 0 && <Empty icon={<UsersRound size={26} />} title={search ? 'Никого не нашли' : 'Участников пока нет'} />}
+      {people.data?.items.length === 0 && <Empty icon={<UsersRound size={26} />} title={search ? 'No people found' : 'No members yet'} />}
       {people.data?.items.map((person) => (
         <div className="person" key={person.id}>
           <UserRow user={person} />
@@ -101,12 +101,12 @@ function ProfileForm({ user, close, onSave }: { user: User; close: () => void; o
   }
   return (
     <form className="profile-form fields" onSubmit={submit}>
-      <label>Имя<input required maxLength={48} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label>О себе<textarea rows={3} maxLength={160} value={bio} onChange={(event) => setBio(event.target.value)} /></label>
+      <label>Display name<input required maxLength={48} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label>Bio<textarea rows={3} maxLength={160} value={bio} onChange={(event) => setBio(event.target.value)} /></label>
       <Failure error={error} />
       <div className="form-actions">
-        <button className="button primary" disabled={busy || !name.trim()}>Сохранить</button>
-        <button className="button secondary" type="button" onClick={close}>Отмена</button>
+        <button className="button primary" disabled={busy || !name.trim()}>Save</button>
+        <button className="button secondary" type="button" onClick={close}>Cancel</button>
       </div>
     </form>
   )
@@ -123,8 +123,8 @@ export function Profile() {
   return (
     <>
       <header className="page-header header-inline">
-        <h1>Профиль</h1>
-        <Link className="text-button" to="/people">К участникам</Link>
+        <h1>Profile</h1>
+        <Link className="text-button" to="/people">Back to people</Link>
       </header>
       <Failure error={profile.error} retry={profile.refresh} />
       {profile.loading && !user && <Loading />}
@@ -137,7 +137,7 @@ export function Profile() {
                 <Avatar user={user} size={72} />
                 {account?.id === user.id && (
                   <button className="button secondary" onClick={() => setEditing(editing === user.id ? undefined : user.id)}>
-                    <Pencil size={15} /> Изменить
+                    <Pencil size={15} /> Edit
                   </button>
                 )}
               </div>
@@ -145,7 +145,7 @@ export function Profile() {
               <p className="muted">@{user.username}</p>
               {user.bio && <p className="profile-bio">{user.bio}</p>}
               <Badges user={user} />
-              <p className="joined muted"><CalendarDays size={15} /> С {displayDate(user.created_at)}</p>
+              <p className="joined muted"><CalendarDays size={15} /> Joined {displayDate(user.created_at)}</p>
               {account?.id === user.id && editing === user.id && <ProfileForm key={user.id} user={user} close={() => setEditing(undefined)} onSave={(updated) => {
                 setAccount(updated)
                 profile.update(() => updated)
@@ -154,8 +154,8 @@ export function Profile() {
               }} />}
             </div>
           </div>
-          <div className="section-heading"><h2>Публикации</h2></div>
-          <PostsList posts={posts} empty={<Empty icon={<AudioLines size={26} />} title="Публикаций пока нет" />} />
+          <div className="section-heading"><h2>Posts</h2></div>
+          <PostsList posts={posts} empty={<Empty icon={<AudioLines size={26} />} title="No posts yet" />} />
         </>
       )}
     </>

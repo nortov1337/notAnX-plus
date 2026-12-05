@@ -35,8 +35,8 @@ function MemberEditor({ member, roles, save, close }: {
   return (
     <form className="member-editor" onSubmit={submit}>
       <fieldset className="permissions">
-        <legend>Роли @{member.username}</legend>
-        {available.length === 0 && <p className="muted">Нет ролей, которые вы можете назначить.</p>}
+        <legend>Roles for @{member.username}</legend>
+        {available.length === 0 && <p className="muted">You have no roles you can assign.</p>}
         {available.map((role) => (
           <label key={role.id} className="permission">
             <span className="member-role-label"><i style={{ backgroundColor: role.color }} />{role.name}</span>
@@ -55,8 +55,8 @@ function MemberEditor({ member, roles, save, close }: {
       </fieldset>
       <Failure error={error} />
       <div className="form-actions">
-        <button className="button primary" disabled={!dirty || busy}>Сохранить</button>
-        <button type="button" className="button secondary" onClick={close} disabled={busy}>Отмена</button>
+        <button className="button primary" disabled={!dirty || busy}>Save</button>
+        <button type="button" className="button secondary" onClick={close} disabled={busy}>Cancel</button>
       </div>
     </form>
   )
@@ -70,13 +70,13 @@ export function MembersPage() {
   return (
     <section className="admin-content">
       <div className="admin-heading">
-        <div><h2>Участники</h2><p className="muted">Назначайте роли отдельным аккаунтам.</p></div>
+        <div><h2>Members</h2><p className="muted">Assign roles to individual accounts.</p></div>
         <SearchForm onSearch={(value) => { setEditing(undefined); setQuery(value) }} />
       </div>
       <Failure error={people.error} retry={people.refresh} />
       <Failure error={roles.error} retry={roles.refresh} />
       {people.loading && !people.data && <Loading />}
-      {people.data?.items.length === 0 && <Empty icon={<UsersRound size={26} />} title="Участники не найдены" />}
+      {people.data?.items.length === 0 && <Empty icon={<UsersRound size={26} />} title="No members found" />}
       <div className="member-list">
         {people.data?.items.map((member) => (
           <div className="member-card" key={member.id}>
@@ -84,7 +84,7 @@ export function MembersPage() {
               <div><UserRow user={member} /><Badges user={member} /></div>
               {member.can_manage && roles.data && (
                 <button className="button secondary" aria-expanded={editing === member.id} onClick={() => setEditing(editing === member.id ? undefined : member.id)}>
-                  Изменить роли
+                  Edit roles
                 </button>
               )}
             </div>

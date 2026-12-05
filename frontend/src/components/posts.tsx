@@ -34,10 +34,10 @@ export function Composer({ onPost, parentId, focus = false }: {
       <div className="guest-composer">
         <span className="guest-icon"><Feather size={21} /></span>
         <div>
-          <strong>{isReply ? 'Присоединяйтесь к разговору' : 'Есть чем поделиться?'}</strong>
-          <p className="muted">{isReply ? 'Войдите, чтобы ответить.' : 'Войдите, чтобы написать пост.'}</p>
+          <strong>{isReply ? 'Join the conversation' : 'Have something to share?'}</strong>
+          <p className="muted">{isReply ? 'Sign in to reply.' : 'Sign in to write a post.'}</p>
         </div>
-        <Link className="button secondary" to="/login" state={{ from: location.pathname }}>Войти</Link>
+        <Link className="button secondary" to="/login" state={{ from: location.pathname }}>Sign in</Link>
       </div>
     )
   }
@@ -66,8 +66,8 @@ export function Composer({ onPost, parentId, focus = false }: {
         <textarea
           ref={field}
           id="composer-text"
-          aria-label={isReply ? 'Текст ответа' : 'Текст публикации'}
-          placeholder={isReply ? 'Напишите ответ…' : 'Что у вас нового?'}
+          aria-label={isReply ? 'Reply text' : 'Post text'}
+          placeholder={isReply ? 'Write a reply…' : 'What\'s new?'}
           value={text}
           rows={2}
           onChange={(event) => setText(event.target.value)}
@@ -76,7 +76,7 @@ export function Composer({ onPost, parentId, focus = false }: {
         <div className="composer-actions">
           <span className={'character-count' + (length > POST_LIMIT ? ' over-limit' : '')}>{length} / {POST_LIMIT}</span>
           <button className="button primary" disabled={busy || !text.trim() || length > POST_LIMIT}>
-            {isReply ? 'Ответить' : 'Опубликовать'}
+            {isReply ? 'Reply' : 'Post'}
           </button>
         </div>
       </div>
@@ -112,7 +112,7 @@ export function PostCard({ post, onChange, onDelete }: {
 
   return (
     <article className="post">
-      <Link to={profile} aria-label={'Профиль @' + post.author.username}><Avatar user={post.author} /></Link>
+      <Link to={profile} aria-label={'Profile for @' + post.author.username}><Avatar user={post.author} /></Link>
       <div className="post-body">
         <div className="post-heading">
           <Link to={profile} className="post-author">{post.author.display_name}</Link>
@@ -122,24 +122,24 @@ export function PostCard({ post, onChange, onDelete }: {
           </Link>
         </div>
         {post.parent_id !== null && !location.pathname.startsWith('/posts/') && (
-          <Link to={'/posts/' + post.parent_id} className="text-button reply-context">Ответ в обсуждении</Link>
+          <Link to={'/posts/' + post.parent_id} className="text-button reply-context">View parent discussion</Link>
         )}
-        <p className={'post-text' + (post.text === null ? ' muted deleted' : '')}>{post.text ?? 'Публикация удалена.'}</p>
+        <p className={'post-text' + (post.text === null ? ' muted deleted' : '')}>{post.text ?? 'This post was deleted.'}</p>
         <div className="post-actions">
-          <Link to={path} className="post-action" aria-label={'Открыть обсуждение. Ответов: ' + post.replies}>
+          <Link to={path} className="post-action" aria-label={'Open discussion. Replies: ' + post.replies}>
             <MessageCircle size={18} /><span>{post.replies}</span>
           </Link>
           {post.text !== null && !account && (
-            <Link className="post-action" to="/login" aria-label="Войти, чтобы поставить отметку" state={{ from: location.pathname }}>
+            <Link className="post-action" to="/login" aria-label="Sign in to like this post" state={{ from: location.pathname }}>
               <Heart size={18} /><span>{post.likes}</span>
             </Link>
           )}
           {post.text !== null && account && (
             <button
               className={'post-action' + (post.liked ? ' liked' : '')}
-              aria-label={post.liked ? 'Убрать отметку' : 'Поставить отметку «Нравится»'}
+              aria-label={post.liked ? 'Unlike' : 'Like'}
               aria-pressed={post.liked}
-              title={account.permissions.includes('like') ? undefined : 'Для отметок нужно разрешение'}
+              title={account.permissions.includes('like') ? undefined : 'You need permission to like posts'}
               disabled={pending || !account.permissions.includes('like')}
               onClick={() => mutate(async () => onChange(await send<Post>(path + '/like', post.liked ? 'DELETE' : 'PUT')))}
             >
@@ -152,21 +152,21 @@ export function PostCard({ post, onChange, onDelete }: {
               type="button"
               onClick={() => setConfirmDelete(!confirmDelete)}
               disabled={pending}
-              title="Удалить публикацию"
-              aria-label="Удалить публикацию"
+              title="Delete post"
+              aria-label="Delete post"
               aria-expanded={confirmDelete}
             ><Trash2 size={17} /></button>
           )}
         </div>
         {confirmDelete && (
           <div className="confirmation">
-            <span>Удалить публикацию?</span>
+            <span>Delete this post?</span>
             <button className="button danger" disabled={pending} onClick={() => mutate(async () => {
               await send(path, 'DELETE')
               setConfirmDelete(false)
               onDelete()
-            })}>Удалить</button>
-            <button className="text-button" onClick={() => setConfirmDelete(false)}>Отмена</button>
+            })}>Delete</button>
+            <button className="text-button" onClick={() => setConfirmDelete(false)}>Cancel</button>
           </div>
         )}
         <Failure error={error} />

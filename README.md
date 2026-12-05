@@ -1,10 +1,10 @@
 # notAnX+
 
-Микроблог на React и FastAPI. В ленте появляются свежие посты, под каждым можно вести обсуждение и ставить отметки «Нравится». У участников есть публичные профили и роли.
+A microblog built with React and FastAPI. The feed shows the latest posts, and members can reply to and like each post. Members have public profiles and roles.
 
-## Запуск в Windows
+## Running on Windows
 
-Нужны Python 3.12+ и Node.js 22.12+.
+You need Python 3.12+ and Node.js 22.12+.
 
 ```powershell
 py -m venv .venv
@@ -14,35 +14,35 @@ npm.cmd --prefix frontend run build
 & .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend
 ```
 
-Сайт открывается на [127.0.0.1:8000](http://127.0.0.1:8000). FastAPI отдаёт React-сборку и API. SQLite создаётся при первом запуске в `data/notanx.sqlite3`.
+Open [127.0.0.1:8000](http://127.0.0.1:8000). FastAPI serves the React build and the API. The SQLite database is created at `data/notanx.sqlite3` on first launch.
 
-Для разработки запустите API с `--reload --reload-dir backend`, затем в отдельном терминале выполните `npm.cmd --prefix frontend run dev` и откройте адрес, который напечатает Vite. Vite проксирует `/api` на порт 8000.
+For development, start the API with `--reload --reload-dir backend`. In a separate terminal, run `npm.cmd --prefix frontend run dev` and open the URL printed by Vite. Vite proxies `/api` requests to port 8000.
 
-В Linux и macOS используйте `python3 -m venv .venv`, бинарник `.venv/bin/python` и `npm`.
+On Linux and macOS, use `python3 -m venv .venv`, `.venv/bin/python`, and `npm`.
 
-## Владелец и роли
+## Owner and roles
 
-Создайте владельца в отдельном терминале из корня проекта. Команда запросит пароль интерактивно.
+From the project root, run these commands in a separate terminal to create the owner account. The command prompts for a password.
 
 ```powershell
 Push-Location backend
-& ..\.venv\Scripts\python.exe -m app.bootstrap owner --name "Владелец"
+& ..\.venv\Scripts\python.exe -m app.bootstrap owner --name "Owner"
 Pop-Location
 ```
 
-Войдите под этим аккаунтом и откройте **Управление**.
+Sign in with this account and open **Admin**.
 
-- **Роли** — создание, цвет, разрешения, порядок и удаление ролей.
-- **Участники** — поиск аккаунта, выдача и снятие нескольких ролей.
-- **Публикации** — удаление постов и ответов с учётом иерархии.
+- **Roles** lets you create, reorder, and delete roles and configure their colors and permissions.
+- **Members** lets you search for accounts and assign or remove multiple roles.
+- **Posts** lets you delete posts and replies according to the role hierarchy.
 
-Разрешения всех назначенных ролей складываются с разрешениями `@everyone`. По умолчанию `@everyone` может публиковать посты, отвечать и ставить отметки. Для административных действий проверяются разрешение и самая высокая роль участника. Владелец управляет всеми ролями. Его статус создаётся только консольной командой.
+Each member gets the combined permissions of their assigned roles and `@everyone`. By default, `@everyone` can post, reply, and like posts. Administrative actions require the appropriate permission and are subject to the member's highest role. The owner can manage all roles. The owner account can only be created from the command line.
 
-## Структура и проверка
+## Project structure and checks
 
-- `frontend/src/components` и `frontend/src/pages` — общие элементы и страницы React.
-- `backend/app/*_api.py` — HTTP-маршруты. `auth.py`, `posts.py`, `roles.py` и `permissions.py` содержат логику приложения.
-- `backend/tests` — интеграционные тесты API на отдельной SQLite-базе.
+- `frontend/src/components` contains shared React components and `frontend/src/pages` contains pages.
+- `backend/app/*_api.py` defines the HTTP routes. The application logic lives in `auth.py`, `posts.py`, `roles.py`, and `permissions.py`.
+- `backend/tests` contains API integration tests that run against a separate SQLite database.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
@@ -52,4 +52,4 @@ Pop-Location
 npm.cmd --prefix frontend run build
 ```
 
-`NOTANX_DATABASE` задаёт путь к альтернативной SQLite-базе. При работе через HTTPS включите `NOTANX_SECURE_COOKIE=1`. Для стандартного локального запуска переменные окружения не нужны.
+Set `NOTANX_DATABASE` to use a different SQLite database path. Set `NOTANX_SECURE_COOKIE=1` when serving the app over HTTPS. The standard local setup requires no environment variables.

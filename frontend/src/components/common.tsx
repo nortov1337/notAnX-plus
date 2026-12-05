@@ -8,7 +8,7 @@ export function Avatar({ user, size = 42 }: { user: Pick<User, 'id' | 'display_n
   const initials = user.display_name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('')
   return (
     <span aria-hidden="true" className={'avatar avatar-' + (user.id % 6)} style={{ width: size, height: size }}>
-      {initials.toLocaleUpperCase('ru')}
+      {initials.toLocaleUpperCase('en')}
     </span>
   )
 }
@@ -17,7 +17,7 @@ export function Badges({ user }: { user: User }) {
   if (!user.is_owner && user.roles.length === 0) return null
   return (
     <div className="badges">
-      {user.is_owner && <span className="badge owner-badge"><Crown size={13} /> Владелец</span>}
+      {user.is_owner && <span className="badge owner-badge"><Crown size={13} /> Owner</span>}
       {user.roles.map((role) => (
         <span className="badge" key={role.id}><i style={{ backgroundColor: role.color }} />{role.name}</span>
       ))}
@@ -45,8 +45,8 @@ export function SearchForm({ initial = '', onSearch }: { initial?: string; onSea
   }
   return (
     <form className="search" role="search" onSubmit={submit}>
-      <input aria-label="Имя пользователя" placeholder="Поиск по @имени" value={value} maxLength={25} onChange={(event) => setValue(event.target.value)} />
-      <button type="submit" className="icon-button" aria-label="Найти"><Search size={18} /></button>
+      <input aria-label="Username" placeholder="Search by @username" value={value} maxLength={25} onChange={(event) => setValue(event.target.value)} />
+      <button type="submit" className="icon-button" aria-label="Search"><Search size={18} /></button>
     </form>
   )
 }
@@ -56,13 +56,13 @@ export function Failure({ error, retry }: { error?: string; retry?: () => void }
   return (
     <div className="failure" role="alert">
       <span>{error}</span>
-      {retry && <button className="text-button" onClick={retry}>Повторить</button>}
+      {retry && <button className="text-button" onClick={retry}>Try again</button>}
     </div>
   )
 }
 
 export function Loading() {
-  return <div role="status" className="loading"><LoaderCircle size={19} /> Загрузка…</div>
+  return <div role="status" className="loading"><LoaderCircle size={19} /> Loading…</div>
 }
 
 export function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
@@ -79,13 +79,13 @@ export function LoadMore({ busy, error, load }: { busy: boolean; error?: string;
   return (
     <div className="load-more">
       <Failure error={error} />
-      <button className="button secondary" disabled={busy} onClick={load}>{busy ? 'Загрузка…' : 'Загрузить ещё'}</button>
+      <button className="button secondary" disabled={busy} onClick={load}>{busy ? 'Loading…' : 'Load more'}</button>
     </div>
   )
 }
 
-const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium' })
-const relativeFormat = new Intl.RelativeTimeFormat('ru', { numeric: 'auto' })
+const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
+const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
 export function displayDate(iso: string) {
   return dateFormat.format(new Date(iso))
@@ -93,7 +93,7 @@ export function displayDate(iso: string) {
 
 export function relativeDate(iso: string) {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return 'только что'
+  if (minutes < 1) return 'just now'
   if (minutes < 60) return relativeFormat.format(-minutes, 'minute')
   if (minutes < 1440) return relativeFormat.format(-Math.floor(minutes / 60), 'hour')
   return displayDate(iso)
