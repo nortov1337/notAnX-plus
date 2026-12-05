@@ -1,9 +1,7 @@
 import { Compass, Feather, House, LogOut, Shield, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router'
-import { useResource } from '../resources'
+import { Link, NavLink, Outlet } from 'react-router'
 import { useSession } from '../session'
-import type { Page, User } from '../types'
-import { Avatar, Failure, SearchForm, UserRow } from './common'
+import { Avatar, Failure } from './common'
 
 function Sidebar() {
   const { account, loading, logout } = useSession()
@@ -53,6 +51,7 @@ function Sidebar() {
   )
 }
 
+/*
 function Community() {
   const navigate = useNavigate()
   const people = useResource<Page<User>>('/users?limit=4')
@@ -73,18 +72,19 @@ function Community() {
   )
 }
 
+*/
+
 export function Layout() {
   const { account, error } = useSession()
-  const isAdmin = useMatch('/admin/*') !== null
   return (
-    <div className={'shell' + (isAdmin ? ' shell-admin' : '')}>
+    <div className="shell">
       <a className="skip-link" href="#main">К содержимому</a>
       <Sidebar />
       <main id="main" className="main-column">
         <Failure error={error} />
         <Outlet key={account?.id ?? 'guest'} />
       </main>
-      {!isAdmin && <Community key={account?.id ?? 'guest'} />}
+      {/* <Community key={account?.id ?? 'guest'} /> */}
     </div>
   )
 }
