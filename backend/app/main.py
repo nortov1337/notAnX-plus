@@ -4,11 +4,13 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from . import accounts_api, admin_api, posts_api
 from .database import Database
 from .dependencies import READ_METHODS
 from .settings import Settings
+from .visitors import record_visit
 
 
 def create_app(settings: Settings | None = None):
@@ -40,6 +42,7 @@ def create_app(settings: Settings | None = None):
         if request.method not in READ_METHODS and origin and origin != host_origin:
             return JSONResponse({"detail": "Cross-origin request rejected."}, status_code=403)
         response = await call_next(request)
+        await run_in_threadpool(record_visit, request, response.status_code)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"

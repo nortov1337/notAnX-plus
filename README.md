@@ -38,12 +38,19 @@ Sign in with this account and open **Admin** from the account menu.
 - **Posts** lets you filter posts and replies by text and author and delete them according to the role hierarchy.
 - **Reports** is the moderation queue for posts and replies reported by signed-in members. Deleting content closes its open reports.
 - **Audit log** records role and assignment changes, moderator removals, and dismissed reports from the time the feature is installed.
+- **Info** shows visitor IPv4 and IPv6 addresses, request counts, first and last activity, browser headers from the latest request, and the accounts observed at each address. Account suggestions use authenticated activity. Several accounts may share an IP. Only Owners can open this tab.
 
 Each member gets the combined permissions of their assigned roles and `@everyone`. By default, `@everyone` can post, reply, and like posts. Administrative actions require the appropriate permission and are subject to the member's highest role. `Owner` sits at the top of the hierarchy and includes every permission, including the ability to configure `@everyone`. The site locks the role's settings, order, and membership. Use the same `NOTANX_DATABASE` setting as the server when granting the role.
 
 On upgrade, an existing owner account keeps its login and receives the protected role automatically.
 
 Existing moderators can access **Reports**. The owner can grant **View analytics** and **View audit log** separately through **Roles**.
+
+## Sessions and account deletion
+
+In **Settings → Security**, members can sign out all devices, including the current one. In **Settings → Your data**, members can delete their account after confirming their password. Deletion removes their sessions, profile, posts, replies, likes, reports, and links between their account and visitor IPs. Replies by other members move to the nearest surviving parent or the feed if there is no surviving parent. The existing administrative audit log and aggregate IP statistics are retained. The final Owner must grant the role to another account before deleting theirs.
+
+Visitor statistics begin when this version starts recording traffic. When running behind a reverse proxy, set Uvicorn's `--forwarded-allow-ips` to the addresses of the trusted proxies. The public-facing proxy must overwrite client-supplied forwarding headers with the address it observes. **Info** uses the client address resolved by Uvicorn.
 
 ## Project structure and checks
 

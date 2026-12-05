@@ -1,8 +1,10 @@
-import { AudioLines, ChartNoAxesCombined, ClipboardList, Flag, Shield, UsersRound } from 'lucide-react'
+import { AudioLines, ChartNoAxesCombined, ClipboardList, Flag, Info, Shield, UsersRound } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Empty, Loading } from '../../components/common'
 import { useSession } from '../../session'
-import type { Permission } from '../../types'
+import type { Account, Permission } from '../../types'
+
+type AdminAccess = Permission | 'owner'
 
 const sections = [
   { path: 'overview', label: 'Overview', permission: 'view_analytics', icon: ChartNoAxesCombined },
@@ -11,12 +13,17 @@ const sections = [
   { path: 'posts', label: 'Posts', permission: 'moderate_posts', icon: AudioLines },
   { path: 'reports', label: 'Reports', permission: 'moderate_posts', icon: Flag },
   { path: 'audit', label: 'Audit log', permission: 'view_audit_log', icon: ClipboardList },
-] satisfies { path: string; label: string; permission: Permission; icon: typeof Shield }[]
+  { path: 'info', label: 'Info', permission: 'owner', icon: Info },
+] satisfies { path: string; label: string; permission: AdminAccess; icon: typeof Shield }[]
+
+function canAccess(account: Account | null, permission: AdminAccess) {
+  return permission === 'owner' ? account?.is_owner : account?.permissions.includes(permission)
+}
 
 export function AdminFrame() {
   const { account, loading } = useSession()
   const location = useLocation()
-  const tabs = sections.filter((tab) => account?.permissions.includes(tab.permission))
+  const tabs = sections.filter((tab) => canAccess(account, tab.permission))
   if (loading) return <Loading />
   if (!account) return <Navigate to="/login" state={{ from: location.pathname }} replace />
 
@@ -37,13 +44,13 @@ export function AdminFrame() {
 
 export function AdminHome() {
   const { account } = useSession()
-  const first = sections.find((tab) => account?.permissions.includes(tab.permission))
+  const first = sections.find((tab) => canAccess(account, tab.permission))
   return first ? <Navigate to={first.path} replace /> : null
 }
 
-export function AdminGuard({ permission }: { permission: Permission }) {
+export function AdminGuard({ permission }: { permission: AdminAccess }) {
   const { account } = useSession()
-  return account?.permissions.includes(permission)
+  return canAccess(account, permission)
     ? <Outlet />
     : <Navigate to="/admin" replace />
 }

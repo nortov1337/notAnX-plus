@@ -8,7 +8,7 @@ from app.auth import COOKIE, Accounts
 from app.bootstrap import main as bootstrap
 from app.database import Database
 from app.main import create_app
-from app.models import OWNER_ROLE_KEY, LoginSession, Post, Role, utcnow
+from app.models import OWNER_ROLE_KEY, LoginSession, Post, Role, VisitorAccount, utcnow
 from app.permissions import ALL_PERMISSIONS
 from app.schemas import SignUp
 from app.settings import Settings
@@ -153,6 +153,107 @@ def test_account_export_only_contains_the_members_data(clients):
     assert export["previous_usernames"] == ["reader"]
     assert [post["id"] for post in export["posts"]] == [own_post["id"], reply["id"]]
     assert export["liked_post_ids"] == [owner_post["id"]]
+
+
+def test_reset_all_sessions_signs_out_current_and_other_devices(clients):
+    owner, new_client = clients
+    member, other = new_client(), new_client()
+    register(member, "reader")
+    assert other.post("/api/auth/login", json={"username": "reader", "password": PASSWORD}).status_code == 200
+    token = member.cookies.get(COOKIE)
+
+    assert member.delete("/api/me/sessions/all").status_code == 204
+    assert COOKIE not in member.cookies
+    assert other.get("/api/me").status_code == 401
+    assert member.get("/api/me", headers={"Cookie": f"{COOKIE}={token}"}).status_code == 401
+    assert owner.get("/api/me").status_code == 200
+
+
+def test_delete_account_removes_data_and_preserves_other_members_replies(clients):
+    owner, new_client = clients
+    member, other = new_client(), new_client()
+    account = register(member, "reader")
+    assert other.post("/api/auth/login", json={"username": "reader", "password": PASSWORD}).status_code == 200
+    assert member.patch("/api/me/username", json={
+        "username": "new_reader", "current_password": PASSWORD,
+    }).status_code == 200
+    root = create_post(owner, "Owner post")
+    owned_reply = create_post(member, "Reader reply", root["id"])
+    nested_owned = create_post(member, "Another reader reply", owned_reply["id"])
+    surviving_reply = create_post(owner, "Keep this reply", nested_owned["id"])
+    owned_root = create_post(member, "Reader post")
+    promoted = create_post(owner, "Keep this one too", owned_root["id"])
+    assert owner.post(f"/api/posts/{owned_root['id']}/reports", json={"category": "spam"}).status_code == 204
+    assert member.post(f"/api/posts/{root['id']}/reports", json={"category": "spam"}).status_code == 204
+    assert member.put(f"/api/posts/{root['id']}/like").json()["likes"] == 1
+
+    path = "/api/me"
+    assert member.request("DELETE", path, json={"current_password": "wrong"}).status_code == 403
+    assert owner.request("DELETE", path, json={"current_password": PASSWORD}).status_code == 409
+    assert member.request("DELETE", path, json={"current_password": PASSWORD}).status_code == 204
+    assert COOKIE not in member.cookies
+    assert other.get(path).status_code == 401
+    for username in ("reader", "new_reader"):
+        assert owner.get(f"/api/users/{username}").status_code == 404
+    for post in (owned_root, owned_reply, nested_owned):
+        assert owner.get(f"/api/posts/{post['id']}").status_code == 404
+    assert owner.get(f"/api/posts/{root['id']}").json()["likes"] == 0
+    assert owner.get(f"/api/posts/{surviving_reply['id']}").json()["parent_id"] == root["id"]
+    assert owner.get(f"/api/posts/{promoted['id']}").json()["parent_id"] is None
+    assert owner.get("/api/admin/reports").json()["items"] == []
+    with owner.app.state.database.session() as db:
+        assert db.scalar(select(VisitorAccount).where(VisitorAccount.user_id == account["id"])) is None
+
+
+def test_admin_info_records_guest_and_account_activity_by_server_ip(clients):
+    owner, _ = clients
+    shared = ("2001:4860::1234", 12345)
+    member = TestClient(owner.app, client=shared)
+    other = TestClient(owner.app, client=shared)
+    guest = TestClient(owner.app, client=("198.51.100.8", 12345))
+    path = "/api/admin/info"
+    assert guest.get("/api/posts?private=example", headers={"X-Forwarded-For": "1.1.1.1"}).status_code == 200
+    assert guest.get(path).status_code == 401
+    account = register(member, "reader")
+    register(other, "another")
+    assert assign_roles(owner, account, create_role(owner, "Auditor", "view_audit_log")).status_code == 200
+    assert member.get(path).status_code == 403
+    assert member.get("/api/me", headers={"User-Agent": "Example Browser", "Accept-Language": "uk"}).status_code == 200
+
+    response = owner.get(path)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    visitors = {row["address"]: row for row in response.json()["items"]}
+    assert "1.1.1.1" not in visitors
+    assert visitors["198.51.100.8"]["guest_requests"] == 2
+    assert visitors["198.51.100.8"]["accounts"] == []
+    observed = visitors[shared[0]]
+    assert observed["ip_version"] == 6
+    assert observed["requests"] == 4
+    assert [row["username"] for row in observed["accounts"]] == ["reader", "another"]
+    assert observed["accounts"][0]["sign_ins"] == 1
+    assert observed["last_request"]["user-agent"] == "Example Browser"
+    assert observed["last_request"]["accept-language"] == "uk"
+    assert "cookie" not in observed["last_request"]
+    assert len(owner.get(path, params={"q": shared[0]}).json()["items"]) == 1
+
+
+def test_admin_info_includes_visits_to_frontend_without_api_requests(tmp_path):
+    frontend = tmp_path / "dist"
+    (frontend / "assets").mkdir(parents=True)
+    (frontend / "index.html").write_text("<html>notAnX+</html>", encoding="utf-8")
+    app = create_app(Settings(database_path=tmp_path / "test.sqlite3", frontend_path=frontend))
+    with TestClient(app, client=("198.51.100.10", 12345)) as visitor:
+        assert visitor.get("/settings", headers={"User-Agent": "No JavaScript"}).status_code == 200
+        with app.state.database.session.begin() as db:
+            user = Accounts(db).create(SignUp(username="owner", display_name="Owner", password=PASSWORD))
+            user.roles.append(db.scalars(select(Role).where(Role.name_key == OWNER_ROLE_KEY)).one())
+        owner = TestClient(app)
+        assert owner.post("/api/auth/login", json={"username": "owner", "password": PASSWORD}).status_code == 200
+        [visit] = owner.get("/api/admin/info").json()["items"]
+        assert visit["address"] == "198.51.100.10"
+        assert visit["guest_requests"] == 1
+        assert visit["last_request"]["user-agent"] == "No JavaScript"
 
 
 def test_legacy_sessions_stay_active_after_database_upgrade(clients):

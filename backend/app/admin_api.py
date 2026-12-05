@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
-from .admin_schemas import AdminOverview, AuditAction, AuditView, ReportDecision, ReportStatus, ReportView
+from .admin_schemas import AdminOverview, AuditAction, AuditView, ReportDecision, ReportStatus, ReportView, VisitorView
 from .analytics import community_overview
 from .audit import audit_page
 from .auth import Accounts
@@ -11,6 +11,7 @@ from .models import User
 from .reports import Reports
 from .roles import Roles
 from .schemas import AdminMember, Id, MemberRoles, Page, RoleEdit, RoleOrder, RoleView
+from .visitors import visitor_page
 
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -29,6 +30,15 @@ def list_audit(
 ) -> Page[AuditView]:
     access.require("view_audit_log")
     return audit_page(db, before, action, actor)
+
+
+@router.get("/info")
+def visitor_info(
+    db: Db, access: SignedIn, before: Id | None = None, q: Annotated[str, Query(max_length=45)] = "",
+) -> Page[VisitorView]:
+    if not access.is_owner:
+        raise HTTPException(403, "Only the Owner can view visitor information.")
+    return visitor_page(db, before, q)
 
 
 @router.get("/reports")

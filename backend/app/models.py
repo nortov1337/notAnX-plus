@@ -70,6 +70,29 @@ class LoginSession(Base):
     user: Mapped[User] = relationship()
 
 
+class VisitorAddress(Base):
+    __tablename__ = "visitor_addresses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    address: Mapped[str] = mapped_column(String(45), unique=True)
+    first_seen: Mapped[datetime]
+    last_seen: Mapped[datetime]
+    requests: Mapped[int]
+    guest_requests: Mapped[int]
+    last_request: Mapped[dict[str, str]] = mapped_column(JSON)
+
+
+class VisitorAccount(Base):
+    __tablename__ = "visitor_accounts"
+
+    address_id: Mapped[int] = mapped_column(ForeignKey("visitor_addresses.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    first_seen: Mapped[datetime]
+    last_seen: Mapped[datetime]
+    requests: Mapped[int]
+    sign_ins: Mapped[int]
+
+
 class Post(Base):
     __tablename__ = "posts"
     __table_args__ = (

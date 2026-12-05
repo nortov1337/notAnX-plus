@@ -2,12 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
+from .account_deletion import delete_account
 from .auth import COOKIE, Accounts
 from .dependencies import Db, SignedIn
 from .models import User
 from .permissions import ADMIN_PERMISSIONS, Access
 from .schemas import (
-    AccountExport, AccountView, Id, Page, PasswordEdit, ProfileEdit, SessionId, SessionView,
+    AccountExport, AccountView, Id, Page, PasswordConfirmation, PasswordEdit, ProfileEdit, SessionId, SessionView,
     SignIn, SignUp, UsernameEdit, UserView,
 )
 
@@ -24,13 +25,17 @@ def account_view(access: Access):
 
 
 def open_session(user: User, db: Db, request: Request, response: Response):
-    Accounts(db).start_session(
+    request.state.opened_session_hash = Accounts(db).start_session(
         user,
         request.cookies.get(COOKIE),
         response,
         secure=request.app.state.settings.secure_cookie,
         user_agent=request.headers.get("user-agent", ""),
     )
+
+
+def clear_session_cookie(request: Request, response: Response):
+    response.delete_cookie(COOKIE, samesite="strict", secure=request.app.state.settings.secure_cookie)
 
 
 @router.post("/auth/register", status_code=201)
@@ -50,7 +55,7 @@ def login(details: SignIn, db: Db, request: Request, response: Response) -> Acco
 @router.post("/auth/logout", status_code=204)
 def logout(db: Db, request: Request, response: Response):
     Accounts(db).end_session(request.cookies.get(COOKIE))
-    response.delete_cookie(COOKIE, samesite="strict", secure=request.app.state.settings.secure_cookie)
+    clear_session_cookie(request, response)
 
 
 @router.get("/me")
@@ -63,6 +68,12 @@ def edit_profile(details: ProfileEdit, access: SignedIn) -> AccountView:
     access.user.display_name = details.display_name
     access.user.bio = details.bio
     return account_view(access)
+
+
+@router.delete("/me", status_code=204)
+def remove_account(details: PasswordConfirmation, db: Db, access: SignedIn, request: Request, response: Response):
+    delete_account(db, access.user, details.current_password)
+    clear_session_cookie(request, response)
 
 
 @router.patch("/me/username")
@@ -85,6 +96,12 @@ def sessions(db: Db, access: SignedIn, request: Request) -> list[SessionView]:
 @router.delete("/me/sessions", status_code=204)
 def revoke_other_sessions(db: Db, access: SignedIn, request: Request):
     Accounts(db).revoke_other_sessions(access.user, request.cookies[COOKIE])
+
+
+@router.delete("/me/sessions/all", status_code=204)
+def revoke_all_sessions(db: Db, access: SignedIn, request: Request, response: Response):
+    Accounts(db).revoke_all_sessions(access.user)
+    clear_session_cookie(request, response)
 
 
 @router.delete("/me/sessions/{session_id}", status_code=204)

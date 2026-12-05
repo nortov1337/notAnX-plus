@@ -45,8 +45,11 @@ class UsernameEdit(BaseModel):
     current_password: Password
 
 
-class PasswordEdit(BaseModel):
+class PasswordConfirmation(BaseModel):
     current_password: Password
+
+
+class PasswordEdit(PasswordConfirmation):
     new_password: NewPassword
 
 

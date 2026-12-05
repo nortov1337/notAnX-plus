@@ -98,7 +98,7 @@ class Accounts:
         if details.new_password == details.current_password:
             raise HTTPException(422, "Choose a password different from your current password.")
         user.password_hash = new_password_hash(details.new_password)
-        self.db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+        self.revoke_all_sessions(user)
 
     def export(self, user: User):
         posts = self.db.execute(
@@ -167,15 +167,19 @@ class Accounts:
             LoginSession.user_id == user.id, LoginSession.token_hash != token_hash(current_token),
         ))
 
+    def revoke_all_sessions(self, user: User):
+        self.db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+
     def start_session(
         self, user: User, previous_token: str | None, response: Response, *, secure: bool, user_agent: str,
     ):
         self.end_session(previous_token)
         self.db.execute(delete(LoginSession).where(LoginSession.expires_at <= utcnow()))
         token = secrets.token_urlsafe(32)
+        hashed = token_hash(token)
         self.db.add(
             LoginSession(
-                token_hash=token_hash(token),
+                token_hash=hashed,
                 user_id=user.id,
                 expires_at=utcnow() + SESSION_LIFETIME,
                 user_agent=user_agent[:512] or None,
@@ -189,3 +193,4 @@ class Accounts:
             secure=secure,
             samesite="strict",
         )
+        return hashed

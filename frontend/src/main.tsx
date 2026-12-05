@@ -5,6 +5,7 @@ import { Empty } from './components/common'
 import { Layout } from './components/layout'
 import { AdminFrame, AdminGuard, AdminHome } from './pages/admin'
 import { AuditPage } from './pages/admin/audit'
+import { InfoPage } from './pages/admin/info'
 import { MembersPage } from './pages/admin/members'
 import { ModerationPage } from './pages/admin/moderation'
 import { OverviewPage } from './pages/admin/overview'
@@ -40,6 +41,9 @@ createRoot(document.getElementById('root')!).render(
             </Route>
             <Route element={<AdminGuard permission="view_audit_log" />}>
               <Route path="audit" element={<AuditPage />} />
+            </Route>
+            <Route element={<AdminGuard permission="owner" />}>
+              <Route path="info" element={<InfoPage />} />
             </Route>
             <Route element={<AdminGuard permission="manage_roles" />}>
               <Route path="roles" element={<RolesPage />} />

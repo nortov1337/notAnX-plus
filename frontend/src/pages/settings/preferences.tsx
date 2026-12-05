@@ -1,8 +1,11 @@
 import { Download, Monitor, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, messageOf } from '../../api'
+import type { FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { api, messageOf, send } from '../../api'
 import { displayDate, Failure } from '../../components/common'
 import { readTheme, saveTheme } from '../../preferences'
+import { useSession } from '../../session'
 import type { Account } from '../../types'
 
 const themes = [
@@ -67,21 +70,84 @@ export function DataSettings({ account }: { account: Account }) {
   }
 
   return (
-    <section className="settings-card" aria-labelledby="data-heading">
+    <>
+      <section className="settings-card" aria-labelledby="data-heading">
+        <div>
+          <h2 id="data-heading">Your data</h2>
+          <p>Download your profile, previous usernames, published posts and replies, and IDs of posts you liked.</p>
+        </div>
+        <dl className="settings-details">
+          <dt>Username</dt><dd>@{account.username}</dd>
+          <dt>Member since</dt><dd>{displayDate(account.created_at)}</dd>
+        </dl>
+        <Failure error={error} />
+        <div className="form-actions">
+          <button type="button" className="button primary" disabled={busy} onClick={() => void download()}>
+            <Download size={17} aria-hidden="true" />{busy ? 'Preparing…' : 'Download JSON'}
+          </button>
+        </div>
+      </section>
+      <DeleteAccount username={account.username} />
+    </>
+  )
+}
+
+function DeleteAccount({ username }: { username: string }) {
+  const { setAccount } = useSession()
+  const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function remove(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await send('/me', 'DELETE', { current_password: password })
+      setAccount(null)
+      navigate('/', { replace: true })
+    } catch (failure) {
+      setError(messageOf(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="settings-card" aria-labelledby="delete-account-heading">
       <div>
-        <h2 id="data-heading">Your data</h2>
-        <p>Download your profile, previous usernames, published posts and replies, and IDs of posts you liked.</p>
+        <h2 id="delete-account-heading">Delete account</h2>
+        <p>Permanently delete your profile, posts, replies, and likes, and sign out on every device.</p>
       </div>
-      <dl className="settings-details">
-        <dt>Username</dt><dd>@{account.username}</dd>
-        <dt>Member since</dt><dd>{displayDate(account.created_at)}</dd>
-      </dl>
-      <Failure error={error} />
-      <div className="form-actions">
-        <button type="button" className="button primary" disabled={busy} onClick={() => void download()}>
-          <Download size={17} aria-hidden="true" />{busy ? 'Preparing…' : 'Download JSON'}
-        </button>
-      </div>
+      {confirming ? (
+        <form className="settings-form fields" onSubmit={remove}>
+          <input type="hidden" name="username" autoComplete="username" value={username} />
+          <label>Current password
+            <input required autoFocus name="current-password" type="password" autoComplete="current-password"
+              maxLength={128} value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          <Failure error={error} />
+          <div className="form-actions">
+            <button className="button danger" disabled={busy || !password}>
+              {busy ? 'Deleting…' : 'Permanently delete account'}
+            </button>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => {
+              setConfirming(false)
+              setPassword('')
+              setError('')
+            }}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <div className="form-actions">
+          <button type="button" className="button secondary danger-outline" onClick={() => setConfirming(true)}>
+            Delete account
+          </button>
+        </div>
+      )}
     </section>
   )
 }

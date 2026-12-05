@@ -65,6 +65,13 @@
 .admin-panel { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .admin-panel h3 { margin: 0; font-size: 1rem; line-height: 1.35; }
 .admin-panel h3 + p { margin-top: 3px; font-size: .85rem; }
+.visitor-details { overflow-wrap: anywhere; }
+.visitor-details summary { cursor: pointer; }
+.visitor-details summary span { display: inline-block; margin-inline-start: 10px; font-size: .9rem; }
+.visitor-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 5px 12px; margin-block: 12px; }
+.visitor-fields dt { color: var(--muted); }
+.visitor-fields dd { margin: 0; }
+.visitor-accounts { display: grid; gap: 8px; padding-left: 18px; margin-block: 8px 14px; }
 .admin-panel-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .overview-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .overview-stat dt, .overview-stat h3 { display: flex; align-items: center; gap: 8px; font-size: .87rem; color: var(--muted); }

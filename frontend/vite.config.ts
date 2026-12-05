@@ -6,7 +6,10 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     proxy: {
-      '/api': process.env.NOTANX_API_URL ?? 'http://127.0.0.1:8000',
+      '/api': {
+        target: process.env.NOTANX_API_URL ?? 'http://127.0.0.1:8000',
+        xfwd: true,
+      },
     },
   },
 })

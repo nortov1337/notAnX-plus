@@ -74,3 +74,25 @@ class AdminOverview(BaseModel):
     activity: list[DailyActivity]
     popular_posts: list[PopularPost]
     active_authors: int
+
+
+class VisitorAccountView(BaseModel):
+    username: str
+    display_name: str
+    first_seen: AwareDatetime
+    last_seen: AwareDatetime
+    requests: int
+    sign_ins: int
+
+
+class VisitorView(BaseModel):
+    id: int
+    address: str
+    ip_version: int
+    globally_routable: bool
+    first_seen: AwareDatetime
+    last_seen: AwareDatetime
+    requests: int
+    guest_requests: int
+    last_request: dict[str, str]
+    accounts: list[VisitorAccountView]

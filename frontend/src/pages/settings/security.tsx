@@ -1,9 +1,11 @@
 import { Monitor, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { messageOf, send } from '../../api'
 import { Failure, Loading } from '../../components/common'
 import { useResource } from '../../resources'
+import { useSession } from '../../session'
 import type { LoginSession } from '../../types'
 
 const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
@@ -23,6 +25,8 @@ function browserLabel(agent: string | null) {
 }
 
 export function SecuritySettings({ username }: { username: string }) {
+  const { setAccount } = useSession()
+  const navigate = useNavigate()
   const sessions = useResource<LoginSession[]>('/me/sessions')
   const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
@@ -34,6 +38,7 @@ export function SecuritySettings({ username }: { username: string }) {
   const [sessionError, setSessionError] = useState('')
   const [sessionStatus, setSessionStatus] = useState('')
   const [confirmOthers, setConfirmOthers] = useState(false)
+  const [confirmAll, setConfirmAll] = useState(false)
   const busy = pending !== ''
 
   async function changePassword(event: FormEvent) {
@@ -53,6 +58,7 @@ export function SecuritySettings({ username }: { username: string }) {
       setConfirmation('')
       setShowPasswords(false)
       setConfirmOthers(false)
+      setConfirmAll(false)
       setSessionError('')
       setSessionStatus('')
       sessions.refresh()
@@ -77,6 +83,22 @@ export function SecuritySettings({ username }: { username: string }) {
     } catch (failure) {
       setSessionError(messageOf(failure))
       sessions.refresh()
+    } finally {
+      setPending('')
+    }
+  }
+
+  async function revokeAll() {
+    if (busy) return
+    setPending('all')
+    setSessionError('')
+    setSessionStatus('')
+    try {
+      await send('/me/sessions/all', 'DELETE')
+      setAccount(null)
+      navigate('/login', { replace: true })
+    } catch (failure) {
+      setSessionError(messageOf(failure))
     } finally {
       setPending('')
     }
@@ -166,7 +188,7 @@ export function SecuritySettings({ username }: { username: string }) {
             })}
           </ul>
         )}
-        {sessions.data?.some((row) => !row.current) && (
+        {!confirmAll && sessions.data?.some((row) => !row.current) && (
           <div className="form-actions">
             {confirmOthers ? (
               <>
@@ -182,6 +204,23 @@ export function SecuritySettings({ username }: { username: string }) {
             )}
           </div>
         )}
+        {sessions.data?.length ? (
+          <div className="form-actions">
+            {confirmAll ? (
+              <>
+                <span>Sign out on every device, including this one?</span>
+                <button type="button" className="button danger" disabled={busy || sessions.loading}
+                  onClick={() => void revokeAll()}>{pending === 'all' ? 'Signing out…' : 'Confirm sign out'}</button>
+                <button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmAll(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button type="button" className="button secondary danger-outline" disabled={busy || sessions.loading}
+                onClick={() => { setConfirmOthers(false); setConfirmAll(true) }}>Sign out all sessions</button>
+            )}
+          </div>
+        ) : null}
         {sessionStatus && <p role="status">{sessionStatus}</p>}
       </section>
     </>
