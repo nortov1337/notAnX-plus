@@ -32,7 +32,9 @@ class Reports:
         return report.status == "open" and self.access.can_act_on(report.post.author, "moderate_posts")
 
     def _can_dismiss(self, report: PostReport):
-        return report.status == "open" and (self.access.is_owner or self._can_remove(report))
+        return report.status == "open" and (
+            self.access.is_owner or self.access.can_act_on(report.post.author, "review_reports")
+        )
 
     def _view(self, report: PostReport):
         post = report.post

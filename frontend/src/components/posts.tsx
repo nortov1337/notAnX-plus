@@ -1,28 +1,31 @@
-import { ChevronDown, ChevronUp, Feather, Flag, Heart, MessageCircle, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Feather, Flag, Heart, MessageCircle, Paperclip, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { messageOf, send } from '../api'
+import { api, messageOf, send } from '../api'
 import { usePage } from '../resources'
 import { useSession } from '../session'
-import type { Post } from '../types'
+import type { Post, PostSummary } from '../types'
 import { Avatar, displayDate, Failure, Loading, LoadMore, relativeDate } from './common'
 import { ReportForm } from './report-form'
 
 const POST_LIMIT = 280
+const MAX_REPLY_ATTACHMENTS = 2
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
-export function Composer({ onPost, parentId, focus = false, onCancel }: {
+export function Composer({ onPost, parentId, focus = false }: {
   onPost: (post: Post) => void
   parentId?: number
   focus?: boolean
-  onCancel?: () => void
 }) {
   const { account, loading } = useSession()
   const location = useLocation()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [files, setFiles] = useState<File[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const isReply = parentId !== undefined
   const length = Array.from(text).length
 
@@ -46,14 +49,34 @@ export function Composer({ onPost, parentId, focus = false, onCancel }: {
   }
   if (!account.permissions.includes(isReply ? 'reply' : 'publish')) return null
 
+  function addFiles(selected: File[]) {
+    if (files.length + selected.length > MAX_REPLY_ATTACHMENTS) {
+      setError('You can attach up to 2 files.')
+    } else if (selected.some((file) => file.size > MAX_ATTACHMENT_BYTES)) {
+      setError('Each attachment can be up to 5 MB.')
+    } else {
+      setFiles([...files, ...selected])
+      setError('')
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || !text.trim() || length > POST_LIMIT) return
     setBusy(true)
     setError('')
     try {
-      const post = await send<Post>('/posts', 'POST', { text, parent_id: parentId })
+      let post: Post
+      if (files.length > 0) {
+        const body = new FormData()
+        body.set('text', text)
+        for (const file of files) body.append('attachments', file)
+        post = await api<Post>('/posts/' + parentId + '/replies', { method: 'POST', body })
+      } else {
+        post = await send<Post>('/posts', 'POST', { text, parent_id: parentId })
+      }
       setText('')
+      setFiles([])
       onPost(post)
     } catch (failure) {
       setError(messageOf(failure))
@@ -72,30 +95,57 @@ export function Composer({ onPost, parentId, focus = false, onCancel }: {
           placeholder={isReply ? 'Write a reply…' : 'What\'s new?'}
           value={text}
           rows={isReply ? 1 : 2}
+          disabled={busy}
           onChange={(event) => setText(event.target.value)}
         />
         <Failure error={error} />
         <div className="composer-actions">
           <span className={'character-count' + (length > POST_LIMIT ? ' over-limit' : '')}>{length} / {POST_LIMIT}</span>
-          {onCancel && <button className="text-button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>}
+          {isReply && (
+            <>
+              <input ref={fileInput} type="file" multiple hidden onChange={(event) => {
+                addFiles(Array.from(event.currentTarget.files ?? []))
+                event.currentTarget.value = ''
+              }} />
+              <button type="button" className="post-action" aria-label="Attach files" title="Attach files (up to 2)"
+                disabled={busy || files.length >= MAX_REPLY_ATTACHMENTS} onClick={() => fileInput.current?.click()}>
+                <Paperclip size={17} />
+              </button>
+            </>
+          )}
           <button className="button primary" disabled={busy || !text.trim() || length > POST_LIMIT}>
             {isReply ? 'Reply' : 'Post'}
           </button>
         </div>
+        {files.length > 0 && (
+          <ul className="post-attachments">
+            {files.map((file, index) => (
+              <li key={index}><span>{file.name}</span>
+                <button className="post-action" type="button" aria-label={'Remove ' + file.name} disabled={busy}
+                  onClick={() => {
+                    setFiles(files.filter((_, position) => position !== index))
+                    setError('')
+                  }}><X size={15} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </form>
   )
 }
 
 interface PostCardProps {
-  post: Post
-  onChange: (post: Post) => void
-  onDelete: () => void
+  post: PostSummary
+  onChange: (post: Pick<Post, 'likes' | 'liked'>) => void | Promise<void>
+  onDelete: () => void | Promise<void>
 }
 
-export function PostCard({ post, onChange, onDelete, replyActions, avatarSize }: PostCardProps & {
+function PostCard({ post, onChange, onDelete, replyActions, replyComposer, avatarSize, showParent = true }: PostCardProps & {
   replyActions?: ReactNode
+  replyComposer?: ReactNode
   avatarSize?: number
+  showParent?: boolean
 }) {
   const { account } = useSession()
   const location = useLocation()
@@ -131,10 +181,19 @@ export function PostCard({ post, onChange, onDelete, replyActions, avatarSize }:
             <time title={displayDate(post.created_at)} dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
           </Link>
         </div>
-        {post.parent_id !== null && !location.pathname.startsWith('/posts/') && (
+        {showParent && post.parent_id !== null && !location.pathname.startsWith('/posts/') && (
           <Link to={'/posts/' + post.parent_id} className="text-button reply-context">View parent discussion</Link>
         )}
         <p className={'post-text' + (post.text === null ? ' muted deleted' : '')}>{post.text ?? 'This post was deleted.'}</p>
+        {post.text !== null && post.attachments.length > 0 && (
+          <ul className="post-attachments">
+            {post.attachments.map(({ id, name }) => (
+              <li key={id}><a href={'/api' + path + '/attachments/' + id} download={name}>
+                <Paperclip size={15} />{name}
+              </a></li>
+            ))}
+          </ul>
+        )}
         <div className="post-actions">
           {replyActions ?? (
             <Link to={path} className="post-action" aria-label={'Open discussion. Replies: ' + post.replies}>
@@ -153,11 +212,15 @@ export function PostCard({ post, onChange, onDelete, replyActions, avatarSize }:
               aria-pressed={post.liked}
               title={account.permissions.includes('like') ? undefined : 'You need permission to like posts'}
               disabled={pending || !account.permissions.includes('like')}
-              onClick={() => mutate(async () => onChange(await send<Post>(path + '/like', post.liked ? 'DELETE' : 'PUT')))}
+              onClick={() => mutate(async () => {
+                const { likes, liked } = await send<Post>(path + '/like', post.liked ? 'DELETE' : 'PUT')
+                await onChange({ likes, liked })
+              })}
             >
               <Heart size={18} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likes}</span>
             </button>
           )}
+          {replyComposer}
           {post.can_delete && (
             <button
               className="post-action post-delete"
@@ -189,7 +252,7 @@ export function PostCard({ post, onChange, onDelete, replyActions, avatarSize }:
             <button className="button danger" disabled={pending} onClick={() => mutate(async () => {
               await send(path, 'DELETE')
               setConfirmDelete(false)
-              onDelete()
+              await onDelete()
             })}>Delete</button>
             <button className="text-button" onClick={() => setConfirmDelete(false)}>Cancel</button>
           </div>
@@ -200,40 +263,43 @@ export function PostCard({ post, onChange, onDelete, replyActions, avatarSize }:
   )
 }
 
-export function ReplyBranch({ post, onChange, onDelete, onReply, root = false }: PostCardProps & {
-  onReply: () => void
+export function ReplyBranch({ post, onChange, onDelete, onDiscussionChange, root = false, threaded = false }: Omit<PostCardProps, 'post'> & {
+  post: Post
+  onDiscussionChange: (post: Pick<Post, 'replies' | 'top_reply'>) => void
   root?: boolean
+  threaded?: boolean
 }) {
   const { account, loading } = useSession()
   const location = useLocation()
-  const replyButton = useRef<HTMLButtonElement>(null)
-  const [expanded, setExpanded] = useState(root || !post.reply_limit_reached)
-  const [composing, setComposing] = useState(false)
+  const [expanded, setExpanded] = useState(root || threaded)
+  const [error, setError] = useState('')
+  const refreshId = useRef(0)
   const acceptsReplies = !loading && post.text !== null && !post.reply_limit_reached
   const canReply = acceptsReplies && account !== null && account.permissions.includes('reply')
-  const showComposer = composing && canReply
   const count = post.replies
+  const path = '/posts/' + post.id
   const showReplies = expanded && count > 0
+  const replies = usePage<Post>(path + '/replies', showReplies)
 
-  function closeComposer() {
-    setComposing(false)
-    replyButton.current?.focus({ preventScroll: true })
+  async function refreshDiscussion() {
+    const requestId = ++refreshId.current
+    setError('')
+    try {
+      const { replies, top_reply } = await api<Post>(path)
+      if (requestId === refreshId.current) onDiscussionChange({ replies, top_reply })
+    } catch (failure) {
+      if (requestId === refreshId.current) setError(messageOf(failure))
+    }
   }
 
   return (
-    <div className={root ? 'reply-branch discussion' : 'reply-branch'}>
+    <div className={'reply-branch' + (root ? ' discussion' : threaded ? '' : ' feed-discussion')}>
       <PostCard
         post={post}
         onChange={onChange}
         onDelete={onDelete}
-        avatarSize={root ? undefined : 32}
-        replyActions={<>
-          {canReply && (
-            <button ref={replyButton} type="button" className="post-action reply-action" aria-expanded={showComposer}
-              onClick={() => setComposing(!composing)}>
-              <MessageCircle size={16} aria-hidden="true" /> Reply
-            </button>
-          )}
+        avatarSize={threaded && !root ? 32 : undefined}
+        replyActions={threaded || root ? <>
           {acceptsReplies && !account && (
             <Link className="post-action reply-action" to="/login" state={{ from: location.pathname }}>
               <MessageCircle size={16} aria-hidden="true" /> Reply
@@ -246,69 +312,37 @@ export function ReplyBranch({ post, onChange, onDelete, onReply, root = false }:
               {count} {count === 1 ? 'reply' : 'replies'}
             </button>
           )}
-        </>}
+        </> : undefined}
+        replyComposer={canReply && <Composer parentId={post.id} onPost={(reply) => {
+          if (showReplies) {
+            replies.update((page) => page.items.some((item) => item.id === reply.id)
+              ? page
+              : { ...page, items: [reply, ...page.items] })
+            if (replies.loading || !replies.data) replies.refresh()
+          }
+          void refreshDiscussion()
+        }} />}
       />
-      {(showReplies || showComposer) && (
-        <ReplyPanel
-          parentId={post.id}
-          composing={showComposer}
-          expanded={showReplies}
-          onCancel={closeComposer}
-          onReply={() => {
-            onReply()
-            closeComposer()
-            setExpanded(true)
-          }}
-        />
+      <Failure error={error} retry={refreshDiscussion} />
+      {showReplies ? (
+        <div className="reply-children">
+          <PostsList posts={replies} empty={null} threaded onRepliesChange={refreshDiscussion} />
+        </div>
+      ) : post.top_reply && (
+        <div className="reply-children reply-preview">
+          <PostCard key={post.top_reply.id} post={post.top_reply} avatarSize={32} showParent={false}
+            onChange={refreshDiscussion} onDelete={refreshDiscussion} />
+        </div>
       )}
     </div>
   )
 }
 
-function ReplyPanel({ parentId, composing, expanded, onCancel, onReply }: {
-  parentId: number
-  composing: boolean
-  expanded: boolean
-  onCancel: () => void
-  onReply: () => void
-}) {
-  const replies = useReplies(parentId)
-
-  return (
-    <>
-      {composing && <Composer parentId={parentId} focus onCancel={onCancel} onPost={(post) => {
-        replies.addReply(post)
-        onReply()
-      }} />}
-      {expanded && (
-        <div className="reply-children">
-          <PostsList posts={replies} empty={null} threaded />
-        </div>
-      )}
-    </>
-  )
-}
-
-function useReplies(parentId: number) {
-  const replies = usePage<Post>('/posts/' + parentId + '/replies')
-
-  function addReply(post: Post) {
-    if (replies.data && !replies.loading) {
-      replies.update((page) => page.items.some((item) => item.id === post.id)
-        ? page
-        : { ...page, items: [post, ...page.items] })
-    } else {
-      replies.refresh()
-    }
-  }
-
-  return { ...replies, addReply }
-}
-
-export function PostsList({ posts, empty, threaded = false }: {
+export function PostsList({ posts, empty, threaded = false, onRepliesChange }: {
   posts: ReturnType<typeof usePage<Post>>
   empty: ReactNode
   threaded?: boolean
+  onRepliesChange?: () => Promise<void>
 }) {
   function updatePost(id: number, change: (post: Post) => Post) {
     posts.update((page) => ({
@@ -325,19 +359,21 @@ export function PostsList({ posts, empty, threaded = false }: {
       {posts.data?.items.map((post) => {
         const card: PostCardProps = {
           post,
-          onChange: ({ likes, liked }) => updatePost(post.id, (current) => ({ ...current, likes, liked })),
-          onDelete: () => {
+          onChange: async (change) => {
+            updatePost(post.id, (current) => ({ ...current, ...change }))
+            await onRepliesChange?.()
+          },
+          onDelete: async () => {
             if (threaded) {
               updatePost(post.id, (current) => ({ ...current, text: null, can_delete: false }))
             } else {
               posts.update((page) => ({ ...page, items: page.items.filter((item) => item.id !== post.id) }))
             }
+            await onRepliesChange?.()
           },
         }
-        return threaded
-          ? <ReplyBranch key={post.id} {...card}
-              onReply={() => updatePost(post.id, (current) => ({ ...current, replies: current.replies + 1 }))} />
-          : <PostCard key={post.id} {...card} />
+        return <ReplyBranch key={post.id} {...card} post={post} threaded={threaded}
+          onDiscussionChange={(change) => updatePost(post.id, (current) => ({ ...current, ...change }))} />
       })}
       {posts.data?.next_cursor != null && (
         <LoadMore load={posts.loadMore} busy={posts.loadingMore} error={posts.moreError} />

@@ -9,11 +9,12 @@ interface Resource<T> {
   loading: boolean
 }
 
-export function useResource<T>(path: string) {
+export function useResource<T>(path: string, enabled = true) {
   const [state, setState] = useState<Resource<T>>({ path, loading: true })
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController()
     setState((previous) => ({ path, data: previous.path === path ? previous.data : undefined, loading: true }))
     api<T>(path, { signal: controller.signal }).then(
@@ -25,7 +26,7 @@ export function useResource<T>(path: string) {
       },
     )
     return () => controller.abort()
-  }, [path, revision])
+  }, [path, revision, enabled])
 
   function update(change: (data: T) => T) {
     setState((current) => (
@@ -39,8 +40,8 @@ export function useResource<T>(path: string) {
   return { ...current, update, refresh: () => setRevision((value) => value + 1) }
 }
 
-export function usePage<T extends { id: number }>(path: string) {
-  const resource = useResource<Page<T>>(path)
+export function usePage<T extends { id: number }>(path: string, enabled = true) {
+  const resource = useResource<Page<T>>(path, enabled)
   const [morePath, setMorePath] = useState<string>()
   const [moreError, setMoreError] = useState<{ path: string; message: string }>()
 

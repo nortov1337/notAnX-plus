@@ -36,8 +36,7 @@ def list_audit(
 def visitor_info(
     db: Db, access: SignedIn, before: Id | None = None, q: Annotated[str, Query(max_length=45)] = "",
 ) -> Page[VisitorView]:
-    if not access.is_owner:
-        raise HTTPException(403, "Only the Owner can view visitor information.")
+    access.require("view_visitor_info")
     return visitor_page(db, before, q)
 
 
@@ -45,13 +44,13 @@ def visitor_info(
 def list_reports(
     db: Db, access: SignedIn, before: Id | None = None, status: ReportStatus | None = None,
 ) -> Page[ReportView]:
-    access.require("moderate_posts")
+    access.require("review_reports")
     return Reports(db, access).page(before, status)
 
 
 @router.patch("/reports/{report_id}", status_code=204)
 def resolve_report(report_id: Id, decision: ReportDecision, db: Db, access: SignedIn):
-    access.require("moderate_posts")
+    access.require("review_reports")
     Reports(db, access).decide(report_id, decision)
 
 

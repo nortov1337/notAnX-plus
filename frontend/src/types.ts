@@ -1,6 +1,7 @@
 export type Permission =
   | 'publish' | 'reply' | 'like'
   | 'moderate_posts' | 'manage_members' | 'manage_roles' | 'view_analytics' | 'view_audit_log'
+  | 'review_reports' | 'view_visitor_info'
 
 export interface RoleBadge {
   id: number
@@ -33,7 +34,7 @@ export interface LoginSession {
   expires_at: string
 }
 
-export interface Post {
+export interface PostSummary {
   id: number
   author: User
   text: string | null
@@ -44,6 +45,11 @@ export interface Post {
   reply_limit_reached: boolean
   liked: boolean
   can_delete: boolean
+  attachments: { id: number; name: string }[]
+}
+
+export interface Post extends PostSummary {
+  top_reply: PostSummary | null
 }
 
 export interface Page<T> {

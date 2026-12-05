@@ -1,17 +1,19 @@
 from datetime import UTC
 
 from fastapi import HTTPException
-from sqlalchemy import exists, func, literal, select, update
+from sqlalchemy import delete, exists, func, literal, select, update
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from .admin_schemas import PostKind
 from .audit import record_admin_event
-from .models import Like, Post, PostReport, User, utcnow
+from .models import Like, Post, PostReport, ReplyAttachment, User, utcnow
 from .permissions import Access
-from .schemas import Page, PostCreate, PostView, UserView
+from .schemas import AttachmentView, Page, PostCreate, PostSummary, PostView, UserView
 
 
 MAX_REPLY_DEPTH = 5
+MAX_REPLY_ATTACHMENTS = 2
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
 
 class Posts:
@@ -39,7 +41,9 @@ class Posts:
             if user
             else literal(False)
         )
-        return select(Post, likes, replies, liked, self._reply_limit_reached()).options(selectinload(Post.author))
+        return select(Post, likes, replies, liked, self._reply_limit_reached()).options(
+            selectinload(Post.author), selectinload(Post.attachments),
+        )
 
     def _can_delete(self, post: Post):
         user = self.access.user
@@ -47,7 +51,8 @@ class Posts:
             user.id == post.author_id or self.access.can_act_on(post.author, "moderate_posts")
         )
 
-    def _view(self, post: Post, likes: int, replies: int, liked: bool, reply_limit_reached: bool):
+    def _view(self, post: Post, likes: int, replies: int, liked: bool, reply_limit_reached: bool,
+              *, top_reply: PostSummary | None = None):
         deleted = post.deleted_at is not None
         return PostView(
             id=post.id,
@@ -60,7 +65,28 @@ class Posts:
             reply_limit_reached=reply_limit_reached,
             liked=liked and not deleted,
             can_delete=not deleted and self._can_delete(post),
+            attachments=[] if deleted else [
+                AttachmentView(id=file.id, name=file.name) for file in post.attachments
+            ],
+            top_reply=top_reply,
         )
+
+    def _top_replies(self, parent_ids: list[int]) -> dict[int, PostSummary]:
+        if not parent_ids:
+            return {}
+        likes = select(func.count()).where(Like.post_id == Post.id).scalar_subquery()
+        ranked = select(
+            Post.id,
+            func.row_number().over(
+                partition_by=Post.parent_id,
+                order_by=(likes.desc(), Post.created_at, Post.id),
+            ).label("rank"),
+        ).where(Post.parent_id.in_(parent_ids), Post.deleted_at.is_(None)).subquery()
+        rows = self.db.execute(self._rows().join(ranked, ranked.c.id == Post.id).where(ranked.c.rank == 1))
+        return {
+            row[0].parent_id: PostSummary(**self._view(*row).model_dump(exclude={"top_reply"}))
+            for row in rows
+        }
 
     def page(
         self, before: int | None, limit: int, *, parent_id=None, author_id=None, moderation=False,
@@ -84,8 +110,9 @@ class Posts:
         if before is not None:
             statement = statement.where(Post.id < before)
         rows = self.db.execute(statement.order_by(Post.id.desc()).limit(limit + 1)).all()
+        top_replies = {} if moderation else self._top_replies([row[0].id for row in rows[:limit] if row[2]])
         return Page[PostView](
-            items=[self._view(*row) for row in rows[:limit]],
+            items=[self._view(*row, top_reply=top_replies.get(row[0].id)) for row in rows[:limit]],
             next_cursor=rows[limit - 1][0].id if len(rows) > limit else None,
         )
 
@@ -99,9 +126,10 @@ class Posts:
         row = self.db.execute(self._rows().where(Post.id == post_id)).one_or_none()
         if row is None:
             raise HTTPException(404, "Post not found.")
-        return self._view(*row)
+        top_reply = self._top_replies([post_id]).get(post_id) if row[2] else None
+        return self._view(*row, top_reply=top_reply)
 
-    def create(self, details: PostCreate):
+    def create(self, details: PostCreate, attachments: list[ReplyAttachment] | None = None):
         self.access.require("publish" if details.parent_id is None else "reply")
         if details.parent_id is not None:
             self.existing(details.parent_id)
@@ -113,9 +141,20 @@ class Posts:
             parent_id=details.parent_id,
             text=details.text,
         )
+        if attachments:
+            post.attachments = attachments
         self.db.add(post)
         self.db.flush()
         return self.view(post.id)
+
+    def attachment(self, post_id: int, attachment_id: int):
+        self.existing(post_id)
+        attachment = self.db.scalar(select(ReplyAttachment).where(
+            ReplyAttachment.post_id == post_id, ReplyAttachment.id == attachment_id,
+        ))
+        if attachment is None:
+            raise HTTPException(404, "Attachment not found.")
+        return attachment
 
     def set_like(self, post_id: int, wanted: bool):
         self.access.require("like")
@@ -136,6 +175,7 @@ class Posts:
             removed_at = utcnow()
             post.deleted_at = removed_at
             post.text = ""
+            self.db.execute(delete(ReplyAttachment).where(ReplyAttachment.post_id == post.id))
             self.db.execute(
                 update(PostReport).where(PostReport.post_id == post.id, PostReport.status == "open")
                 .values(status="removed", resolved_at=removed_at)

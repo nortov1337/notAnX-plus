@@ -56,7 +56,7 @@ export function Thread() {
           root
           onChange={({ likes, liked }) => thread.update((current) => ({ ...current, likes, liked }))}
           onDelete={() => thread.update((current) => ({ ...current, text: null, can_delete: false }))}
-          onReply={() => thread.update((current) => ({ ...current, replies: current.replies + 1 }))}
+          onDiscussionChange={(change) => thread.update((current) => ({ ...current, ...change }))}
         />
       )}
     </>

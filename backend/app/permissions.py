@@ -9,6 +9,7 @@ EVERYONE = "@everyone"
 BASE_PERMISSIONS = frozenset({"publish", "reply", "like"})
 ADMIN_PERMISSIONS = frozenset({
     "moderate_posts", "manage_members", "manage_roles", "view_analytics", "view_audit_log",
+    "review_reports", "view_visitor_info",
 })
 ALL_PERMISSIONS = BASE_PERMISSIONS | ADMIN_PERMISSIONS
 

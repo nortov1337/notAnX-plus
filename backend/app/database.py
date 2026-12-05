@@ -46,6 +46,12 @@ class Database:
             if all(column["name"] != "user_agent" for column in session_columns):
                 db.execute(text("ALTER TABLE login_sessions ADD COLUMN user_agent VARCHAR(512)"))
             self._initialize_owner_role(db)
+            if db.scalar(text("PRAGMA user_version")) == 0:
+                # Existing moderators already had access to the report queue.
+                for role in db.scalars(select(Role)):
+                    if "moderate_posts" in role.permissions and "review_reports" not in role.permissions:
+                        role.permissions = sorted([*role.permissions, "review_reports"])
+                db.execute(text("PRAGMA user_version = 1"))
             if db.scalar(select(Role).where(Role.name_key == EVERYONE)) is None:
                 db.add(
                     Role(

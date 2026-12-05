@@ -236,6 +236,13 @@ def test_admin_info_records_guest_and_account_activity_by_server_ip(clients):
     assert observed["last_request"]["accept-language"] == "uk"
     assert "cookie" not in observed["last_request"]
     assert len(owner.get(path, params={"q": shared[0]}).json()["items"]) == 1
+    visitor_role = create_role(owner, "Visitor analyst", "view_visitor_info")
+    assert assign_roles(owner, account, visitor_role).status_code == 200
+    assert member.get("/api/me").json()["can_access_admin"] is True
+    assert member.get(path, params={"q": shared[0]}).json()["items"][0]["address"] == shared[0]
+    assert member.get("/api/admin/audit").status_code == 403
+    assert assign_roles(owner, account).status_code == 200
+    assert member.get(path).status_code == 403
 
 
 def test_admin_info_includes_visits_to_frontend_without_api_requests(tmp_path):
@@ -376,6 +383,75 @@ def test_public_feed_thread_profile_and_session(clients):
     assert guest.get(f"/api/posts/{second['id']}/replies").json()["items"][0]["id"] == reply["id"]
     assert reader.post("/api/auth/logout").status_code == 204
     assert reader.get("/api/me").status_code == 401
+
+
+def test_top_reply_prefers_likes_then_age_and_skips_deleted_replies(clients):
+    owner, new_client = clients
+    reader = new_client()
+    register(reader, "reader")
+    guest = new_client()
+    root = create_post(owner, "Discussion")
+    path = f"/api/posts/{root['id']}"
+    assert guest.get(path).json()["top_reply"] is None
+
+    older = create_post(reader, "First reply", root["id"])
+    newer = create_post(reader, "Second reply", root["id"])
+    nested = create_post(reader, "Nested reply", older["id"])
+    newer_like = f"/api/posts/{newer['id']}/like"
+    older_like = f"/api/posts/{older['id']}/like"
+    assert owner.put(f"/api/posts/{nested['id']}/like").status_code == 200
+    assert guest.get(path).json()["top_reply"]["id"] == older["id"]
+
+    assert owner.put(newer_like).status_code == 200
+    for location in ("/api/posts", "/api/users/owner/posts"):
+        preview = owner.get(location).json()["items"][0]["top_reply"]
+        assert preview["id"] == newer["id"]
+        assert preview["liked"]
+        assert "top_reply" not in preview
+    assert not guest.get(path).json()["top_reply"]["liked"]
+
+    assert owner.put(older_like).status_code == 200
+    assert guest.get(path).json()["top_reply"]["id"] == older["id"]
+    assert owner.delete(older_like).status_code == 200
+    assert guest.get(path).json()["top_reply"]["id"] == newer["id"]
+    assert reader.delete(f"/api/posts/{newer['id']}").status_code == 204
+    assert guest.get(path).json()["top_reply"]["id"] == older["id"]
+    assert reader.delete(f"/api/posts/{older['id']}").status_code == 204
+    assert guest.get(path).json()["top_reply"] is None
+
+
+def test_reply_accepts_up_to_two_attachments(clients):
+    owner, new_client = clients
+    reader = new_client()
+    register(reader, "reader")
+    guest = new_client()
+    root = create_post(owner, "Discussion")
+    replies = f"/api/posts/{root['id']}/replies"
+    files = [
+        ("attachments", ("notes.txt", b"Notes")),
+        ("attachments", ("example.html", b"<h1>Example</h1>")),
+    ]
+    assert guest.post(replies, data={"text": "Guest reply"}, files=files).status_code == 401
+    assert reader.post(replies, data={"text": "Three files"}, files=[*files, files[0]]).status_code == 400
+    assert reader.post(replies, data={"text": "Oversized"}, files=[
+        ("attachments", ("big.bin", b"x" * (5 * 1024 * 1024 + 1))),
+    ]).status_code == 413
+    assert guest.get(replies).json()["items"] == []
+
+    response = reader.post(replies, data={"text": "Two files"}, files=files)
+    assert response.status_code == 201
+    reply = response.json()
+    assert [file["name"] for file in reply["attachments"]] == ["notes.txt", "example.html"]
+    assert guest.get(f"/api/posts/{root['id']}").json()["top_reply"]["attachments"] == reply["attachments"]
+    attachment_id = reply["attachments"][1]["id"]
+    download = f"/api/posts/{reply['id']}/attachments/{attachment_id}"
+    response = guest.get(download)
+    assert response.content == b"<h1>Example</h1>"
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert response.headers["content-disposition"].startswith("attachment;")
+    assert guest.get(f"/api/posts/{root['id']}/attachments/{attachment_id}").status_code == 404
+    assert reader.delete(f"/api/posts/{reply['id']}").status_code == 204
+    assert guest.get(download).status_code == 404
 
 
 def test_replies_can_nest_five_levels(clients):
@@ -552,7 +628,7 @@ def test_reports_respect_hierarchy_and_follow_post_removal(clients):
     mod_user = register(moderator, "moderator")
     reader = new_client()
     register(reader, "reader")
-    role = create_role(owner, "Moderator", "moderate_posts")
+    role = create_role(owner, "Moderator", "moderate_posts", "review_reports")
     assert assign_roles(owner, mod_user, role).status_code == 200
     post = create_post(reader, "Reported post")
     high_post = create_post(owner, "Owner post")
@@ -590,6 +666,50 @@ def test_reports_respect_hierarchy_and_follow_post_removal(clients):
     assert reader.delete(f"/api/posts/{self_removed['id']}").status_code == 204
     assert moderator.get("/api/admin/reports?status=open").json()["items"] == []
     assert len(owner.get("/api/admin/audit?action=post_removed").json()["items"]) == 1
+
+
+def test_report_review_can_be_granted_separately_from_content_moderation(clients):
+    owner, new_client = clients
+    reviewer = new_client()
+    moderator = new_client()
+    reader = new_client()
+    reviewer_user = register(reviewer, "reviewer")
+    moderator_user = register(moderator, "moderator")
+    register(reader, "reader")
+    assert assign_roles(owner, reviewer_user, create_role(owner, "Reviewer", "review_reports")).status_code == 200
+    assert assign_roles(owner, moderator_user, create_role(owner, "Moderator", "moderate_posts")).status_code == 200
+
+    post = create_post(reader, "Reported post")
+    assert owner.post(f"/api/posts/{post['id']}/reports", json={"category": "spam"}).status_code == 204
+    queue = "/api/admin/reports"
+    [report] = reviewer.get(queue).json()["items"]
+    path = f"{queue}/{report['id']}"
+    assert report["can_dismiss"] and not report["can_remove"]
+    assert reviewer.get("/api/admin/posts").status_code == 403
+    assert reviewer.patch(path, json={"action": "remove"}).status_code == 403
+    assert moderator.get("/api/admin/posts").status_code == 200
+    assert moderator.get(queue).status_code == 403
+    assert moderator.patch(path, json={"action": "dismiss"}).status_code == 403
+    assert reviewer.patch(path, json={"action": "dismiss"}).status_code == 204
+
+
+def test_upgrade_preserves_report_access_without_restoring_revoked_permissions(clients):
+    owner, _ = clients
+    database = owner.app.state.database
+    role = create_role(owner, "Legacy moderator", "moderate_posts")
+    with database.engine.begin() as connection:
+        connection.exec_driver_sql("PRAGMA user_version = 0")
+
+    database.initialize()
+    with database.session.begin() as db:
+        assert db.get(Role, role["id"]).permissions == ["moderate_posts", "review_reports"]
+
+    assert owner.patch(f"/api/admin/roles/{role['id']}", json={
+        "name": role["name"], "color": role["color"], "permissions": ["moderate_posts"],
+    }).status_code == 200
+    database.initialize()
+    with database.session.begin() as db:
+        assert db.get(Role, role["id"]).permissions == ["moderate_posts"]
 
 
 def test_audit_tracks_actual_changes_and_admin_filters_compose(clients):

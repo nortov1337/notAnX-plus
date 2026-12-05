@@ -4,20 +4,18 @@ import { Empty, Loading } from '../../components/common'
 import { useSession } from '../../session'
 import type { Account, Permission } from '../../types'
 
-type AdminAccess = Permission | 'owner'
-
 const sections = [
   { path: 'overview', label: 'Overview', permission: 'view_analytics', icon: ChartNoAxesCombined },
   { path: 'roles', label: 'Roles', permission: 'manage_roles', icon: Shield },
   { path: 'members', label: 'Members', permission: 'manage_members', icon: UsersRound },
   { path: 'posts', label: 'Posts', permission: 'moderate_posts', icon: AudioLines },
-  { path: 'reports', label: 'Reports', permission: 'moderate_posts', icon: Flag },
+  { path: 'reports', label: 'Reports', permission: 'review_reports', icon: Flag },
   { path: 'audit', label: 'Audit log', permission: 'view_audit_log', icon: ClipboardList },
-  { path: 'info', label: 'Info', permission: 'owner', icon: Info },
-] satisfies { path: string; label: string; permission: AdminAccess; icon: typeof Shield }[]
+  { path: 'info', label: 'Info', permission: 'view_visitor_info', icon: Info },
+] satisfies { path: string; label: string; permission: Permission; icon: typeof Shield }[]
 
-function canAccess(account: Account | null, permission: AdminAccess) {
-  return permission === 'owner' ? account?.is_owner : account?.permissions.includes(permission)
+function canAccess(account: Account | null, permission: Permission) {
+  return account?.permissions.includes(permission)
 }
 
 export function AdminFrame() {
@@ -48,7 +46,7 @@ export function AdminHome() {
   return first ? <Navigate to={first.path} replace /> : null
 }
 
-export function AdminGuard({ permission }: { permission: AdminAccess }) {
+export function AdminGuard({ permission }: { permission: Permission }) {
   const { account } = useSession()
   return canAccess(account, permission)
     ? <Outlet />

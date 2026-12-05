@@ -9,7 +9,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   try {
     response = await fetch('/api' + path, {
       ...options,
-      headers: options.body ? { 'Content-Type': 'application/json', ...options.headers } : options.headers,
+      headers: typeof options.body === 'string'
+        ? { 'Content-Type': 'application/json', ...options.headers }
+        : options.headers,
     })
   } catch (error) {
     if (options.signal?.aborted) throw error

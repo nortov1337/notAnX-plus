@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')!).render(
             <Route element={<AdminGuard permission="view_audit_log" />}>
               <Route path="audit" element={<AuditPage />} />
             </Route>
-            <Route element={<AdminGuard permission="owner" />}>
+            <Route element={<AdminGuard permission="view_visitor_info" />}>
               <Route path="info" element={<InfoPage />} />
             </Route>
             <Route element={<AdminGuard permission="manage_roles" />}>
@@ -53,6 +53,8 @@ createRoot(document.getElementById('root')!).render(
             </Route>
             <Route element={<AdminGuard permission="moderate_posts" />}>
               <Route path="posts" element={<ModerationPage />} />
+            </Route>
+            <Route element={<AdminGuard permission="review_reports" />}>
               <Route path="reports" element={<ReportsPage />} />
             </Route>
           </Route>

@@ -1,11 +1,15 @@
 from typing import Annotated
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
 from .admin_schemas import PostKind, ReportCreate
 from .auth import Accounts
 from .dependencies import Db, SignedIn, Viewer
-from .posts import Posts
+from .models import ReplyAttachment
+from .posts import MAX_ATTACHMENT_BYTES, MAX_REPLY_ATTACHMENTS, Posts
 from .reports import Reports
 from .schemas import Id, Page, PostCreate, PostView
 
@@ -47,6 +51,48 @@ def replies(
     posts = Posts(db, access)
     posts.existing(post_id, allow_deleted=True)
     return posts.page(before, limit, parent_id=post_id)
+
+
+async def reply_upload(post_id: Id, request: Request):
+    max_body = MAX_REPLY_ATTACHMENTS * MAX_ATTACHMENT_BYTES + 16 * 1024
+    content_length = request.headers.get("content-length", "")
+    if not content_length.isascii() or not content_length.isdecimal():
+        raise HTTPException(411, "Content-Length is required for file uploads.")
+    if len(content_length) > 10 or int(content_length) > max_body:
+        raise HTTPException(413, "Each attachment can be up to 5 MB.")
+    async with request.form(max_files=MAX_REPLY_ATTACHMENTS, max_fields=1, max_part_size=4096) as form:
+        try:
+            details = PostCreate(text=form.get("text"), parent_id=post_id)
+        except ValidationError:
+            raise HTTPException(422, "Write a reply of up to 280 characters.") from None
+        attachments = []
+        for field, upload in form.multi_items():
+            if field == "text":
+                continue
+            if field != "attachments" or not isinstance(upload, UploadFile) or not upload.filename:
+                raise HTTPException(422, "Invalid attachment.")
+            if upload.size is not None and upload.size > MAX_ATTACHMENT_BYTES:
+                raise HTTPException(413, "Each attachment can be up to 5 MB.")
+            name = upload.filename.replace("\\", "/").rsplit("/", 1)[-1].strip()[:255] or "attachment"
+            attachments.append(ReplyAttachment(name=name, content=await upload.read()))
+        return details, attachments
+
+
+@router.post("/posts/{post_id}/replies", status_code=201)
+def create_reply(
+    upload: Annotated[tuple[PostCreate, list[ReplyAttachment]], Depends(reply_upload)], db: Db, access: SignedIn,
+) -> PostView:
+    details, attachments = upload
+    return Posts(db, access).create(details, attachments)
+
+
+@router.get("/posts/{post_id}/attachments/{attachment_id}")
+def download_attachment(post_id: Id, attachment_id: Id, db: Db, access: Viewer):
+    file = Posts(db, access).attachment(post_id, attachment_id)
+    return Response(file.content, media_type="application/octet-stream", headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(file.name, safe=""),
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.post("/posts", status_code=201)

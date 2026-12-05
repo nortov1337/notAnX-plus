@@ -36,15 +36,15 @@ Sign in with this account and open **Admin** from the account menu.
 - **Roles** lets you create, reorder, and delete roles and configure their colors and permissions.
 - **Members** lets you search for accounts, filter by assigned role, and assign or remove multiple roles.
 - **Posts** lets you filter posts and replies by text and author and delete them according to the role hierarchy.
-- **Reports** is the moderation queue for posts and replies reported by signed-in members. Deleting content closes its open reports.
+- **Reports** is the moderation queue for posts and replies reported by signed-in members. **Review reports** allows opening the queue and dismissing reports according to the role hierarchy. Removing reported content also requires **Moderate posts**. Deleting content closes its open reports.
 - **Audit log** records role and assignment changes, moderator removals, and dismissed reports from the time the feature is installed.
-- **Info** shows visitor IPv4 and IPv6 addresses, request counts, first and last activity, browser headers from the latest request, and the accounts observed at each address. Account suggestions use authenticated activity. Several accounts may share an IP. Only Owners can open this tab.
+- **Info** shows visitor IPv4 and IPv6 addresses, request counts, first and last activity, browser headers from the latest request, and the accounts observed at each address. Account suggestions use authenticated activity. Several accounts may share an IP. This tab requires **View visitor info**, which only the Owner has by default.
 
 Each member gets the combined permissions of their assigned roles and `@everyone`. By default, `@everyone` can post, reply, and like posts. Administrative actions require the appropriate permission and are subject to the member's highest role. `Owner` sits at the top of the hierarchy and includes every permission, including the ability to configure `@everyone`. The site locks the role's settings, order, and membership. Use the same `NOTANX_DATABASE` setting as the server when granting the role.
 
 On upgrade, an existing owner account keeps its login and receives the protected role automatically.
 
-Existing moderators can access **Reports**. The owner can grant **View analytics** and **View audit log** separately through **Roles**.
+On upgrade, roles with **Moderate posts** receive **Review reports**. These permissions can then be configured independently through **Roles**.
 
 ## Sessions and account deletion
 

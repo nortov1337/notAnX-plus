@@ -22,7 +22,7 @@ Username = Annotated[
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=48)]
 Permission = Literal[
     "publish", "reply", "like", "moderate_posts", "manage_members", "manage_roles",
-    "view_analytics", "view_audit_log",
+    "view_analytics", "view_audit_log", "review_reports", "view_visitor_info",
 ]
 Id = Annotated[int, Field(gt=0, le=2**63 - 1)]
 Password = Annotated[str, Field(min_length=1, max_length=128)]
@@ -149,7 +149,12 @@ class PostCreate(BaseModel):
     parent_id: Id | None = None
 
 
-class PostView(BaseModel):
+class AttachmentView(BaseModel):
+    id: int
+    name: str
+
+
+class PostSummary(BaseModel):
     id: int
     author: UserView
     text: str | None
@@ -160,6 +165,11 @@ class PostView(BaseModel):
     reply_limit_reached: bool
     liked: bool
     can_delete: bool
+    attachments: list[AttachmentView]
+
+
+class PostView(PostSummary):
+    top_reply: PostSummary | None = None
 
 
 class Page[T](BaseModel):
