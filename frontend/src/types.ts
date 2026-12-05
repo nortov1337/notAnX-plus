@@ -32,6 +32,7 @@ export interface Post {
   created_at: string
   likes: number
   replies: number
+  reply_limit_reached: boolean
   liked: boolean
   can_delete: boolean
 }

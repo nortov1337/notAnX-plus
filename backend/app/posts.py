@@ -11,10 +11,23 @@ from .permissions import Access
 from .schemas import Page, PostCreate, PostView, UserView
 
 
+MAX_REPLY_DEPTH = 5
+
+
 class Posts:
     def __init__(self, db: Session, access: Access):
         self.db = db
         self.access = access
+
+    @staticmethod
+    def _reply_limit_reached():
+        ancestor = aliased(Post)
+        ancestors = select(ancestor.id).where(ancestor.id == Post.parent_id).correlate(Post)
+        for _ in range(1, MAX_REPLY_DEPTH):
+            parent = aliased(Post)
+            ancestors = ancestors.join(parent, parent.id == ancestor.parent_id)
+            ancestor = parent
+        return ancestors.exists()
 
     def _rows(self):
         reply = aliased(Post)
@@ -26,7 +39,7 @@ class Posts:
             if user
             else literal(False)
         )
-        return select(Post, likes, replies, liked).options(selectinload(Post.author))
+        return select(Post, likes, replies, liked, self._reply_limit_reached()).options(selectinload(Post.author))
 
     def _can_delete(self, post: Post):
         user = self.access.user
@@ -34,7 +47,7 @@ class Posts:
             user.id == post.author_id or self.access.can_act_on(post.author, "moderate_posts")
         )
 
-    def _view(self, post: Post, likes: int, replies: int, liked: bool):
+    def _view(self, post: Post, likes: int, replies: int, liked: bool, reply_limit_reached: bool):
         deleted = post.deleted_at is not None
         return PostView(
             id=post.id,
@@ -44,6 +57,7 @@ class Posts:
             created_at=post.created_at.replace(tzinfo=UTC),
             likes=0 if deleted else likes,
             replies=replies,
+            reply_limit_reached=reply_limit_reached,
             liked=liked and not deleted,
             can_delete=not deleted and self._can_delete(post),
         )
@@ -91,6 +105,9 @@ class Posts:
         self.access.require("publish" if details.parent_id is None else "reply")
         if details.parent_id is not None:
             self.existing(details.parent_id)
+            at_limit = select(self._reply_limit_reached()).where(Post.id == details.parent_id)
+            if self.db.scalar(at_limit):
+                raise HTTPException(422, f"Replies can be nested up to {MAX_REPLY_DEPTH} levels.")
         post = Post(
             author=self.access.user,
             parent_id=details.parent_id,

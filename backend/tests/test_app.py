@@ -91,6 +91,36 @@ def test_public_feed_thread_profile_and_session(clients):
     assert reader.get("/api/me").status_code == 401
 
 
+def test_replies_can_nest_five_levels(clients):
+    owner, new_client = clients
+    reader = new_client()
+    register(reader, "reader")
+    guest = new_client()
+    root = create_post(owner, "Discussion")
+    chain = [root]
+    for level in range(1, 6):
+        parent = chain[-1]
+        reply = create_post(reader, f"Reply {level}", parent["id"])
+        chain.append(reply)
+        assert reply["parent_id"] == parent["id"]
+        assert reply["reply_limit_reached"] is (level == 5)
+        children = guest.get(f"/api/posts/{parent['id']}/replies").json()["items"]
+        assert [child["id"] for child in children] == [reply["id"]]
+        assert children[0]["reply_limit_reached"] == reply["reply_limit_reached"]
+
+    leaf = chain[-1]
+    too_deep = reader.post("/api/posts", json={"text": "Reply 6", "parent_id": leaf["id"]})
+    assert too_deep.status_code == 422
+    assert guest.get(f"/api/posts/{leaf['id']}/replies").json()["items"] == []
+
+    middle = chain[2]
+    assert reader.delete(f"/api/posts/{middle['id']}").status_code == 204
+    children = guest.get(f"/api/posts/{middle['id']}/replies").json()["items"]
+    assert [child["id"] for child in children] == [chain[3]["id"]]
+    sibling = create_post(reader, "Another fifth-level reply", chain[4]["id"])
+    assert sibling["reply_limit_reached"]
+
+
 def test_roles_respect_hierarchy_and_grant_limits(clients):
     owner, new_client = clients
     lead = new_client()

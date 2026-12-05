@@ -1,10 +1,10 @@
-import { AudioLines, CalendarDays, MessageCircle, Pencil, UsersRound } from 'lucide-react'
+import { AudioLines, CalendarDays, Pencil, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { messageOf, send } from '../api'
 import { Avatar, Badges, displayDate, Empty, Failure, Loading, LoadMore, SearchForm, UserRow } from '../components/common'
-import { Composer, PostCard, PostsList } from '../components/posts'
+import { Composer, PostsList, ReplyBranch } from '../components/posts'
 import { usePage, useResource } from '../resources'
 import { useSession } from '../session'
 import type { Account, Post, User } from '../types'
@@ -29,7 +29,6 @@ export function Thread() {
   const { id } = useParams()
   const path = '/posts/' + id
   const thread = useResource<Post>(path)
-  const replies = usePage<Post>(path + '/replies')
   const post = thread.data
   return (
     <>
@@ -40,19 +39,14 @@ export function Thread() {
       <Failure error={thread.error} retry={thread.refresh} />
       {thread.loading && !post && <Loading />}
       {post && (
-        <>
-          <PostCard
-            key={post.id}
-            post={post}
-            onChange={(updated) => thread.update(() => updated)}
-            onDelete={() => thread.update((current) => ({ ...current, text: null, can_delete: false }))}
-          />
-          {post.text !== null && <Composer key={post.id} parentId={post.id} onPost={() => {
-            thread.update((current) => ({ ...current, replies: current.replies + 1 }))
-            replies.refresh()
-          }} />}
-          <PostsList posts={replies} keepDeleted empty={<Empty icon={<MessageCircle size={26} />} title="No replies yet" />} />
-        </>
+        <ReplyBranch
+          key={post.id}
+          post={post}
+          root
+          onChange={({ likes, liked }) => thread.update((current) => ({ ...current, likes, liked }))}
+          onDelete={() => thread.update((current) => ({ ...current, text: null, can_delete: false }))}
+          onReply={() => thread.update((current) => ({ ...current, replies: current.replies + 1 }))}
+        />
       )}
     </>
   )

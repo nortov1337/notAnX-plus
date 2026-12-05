@@ -118,6 +118,7 @@ class PostView(BaseModel):
     created_at: datetime
     likes: int
     replies: int
+    reply_limit_reached: bool
     liked: bool
     can_delete: bool
 

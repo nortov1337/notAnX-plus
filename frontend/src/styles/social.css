@@ -28,7 +28,7 @@
 .post-text { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .post-text.deleted { font-style: italic; }
 .reply-context { display: inline-block; margin-top: 4px; }
-.post-actions { display: flex; align-items: center; gap: 16px; }
+.post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .post-action { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; gap: 5px; color: var(--muted); background: none; border: 0; border-radius: 7px; padding: 4px 6px; font-size: .82rem; }
 .post-action:hover:not(:disabled) { color: var(--accent); background: var(--hover); }
 .post-action:disabled:not(.liked) { opacity: .6; }
@@ -36,6 +36,50 @@
 .post-action.post-delete { margin-left: auto; }
 .post-action.post-delete:hover { color: var(--danger); }
 .post .failure { margin-inline: 0; }
+
+.reply-branch > .post { border-bottom: 0; }
+.reply-action { color: var(--accent); }
+.reply-action[aria-expanded="true"] { background: var(--hover); }
+.reply-children {
+  --reply-indent: clamp(14px, 2vw, 24px);
+  --reply-rail: color-mix(in srgb, var(--muted) 48%, var(--line));
+  margin-inline-start: var(--reply-indent);
+  border-inline-start: 1px solid var(--reply-rail);
+}
+.discussion > .reply-children { margin-inline-start: clamp(24px, 4vw, 43px); }
+.reply-children > .reply-branch { position: relative; }
+.reply-children > .reply-branch::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 28px;
+  width: 10px;
+  border-block-start: 1px solid var(--reply-rail);
+}
+.reply-children .post { gap: 9px; padding: 12px 12px 4px; }
+.reply-children .post-actions { column-gap: 6px; }
+
+.reply-composer.composer {
+  margin-inline: 76px 22px;
+  padding: 0 0 10px;
+  border: 0;
+}
+.reply-children .reply-composer.composer { margin-inline: 53px 12px; }
+.reply-composer .composer-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 10px;
+}
+.reply-composer textarea {
+  min-height: 40px;
+  max-height: 9rem;
+  padding-block: 8px;
+  field-sizing: content;
+}
+.reply-composer .composer-actions { grid-column: 2; grid-row: 1; margin: 0; gap: 8px; }
+.reply-composer .failure { grid-column: 1 / -1; margin-block: 0; }
+.reply-composer .button { min-height: 36px; padding: 5px 12px; }
 
 .person { border-bottom: 1px solid var(--line); padding: 8px 14px 10px; }
 .person .badges { margin: 3px 8px 0 60px; }
@@ -60,6 +104,11 @@
 @media (max-width: 720px) {
   .guest-composer, .composer, .post, .profile-content { padding-inline: 15px; }
   .post-date { margin-left: 0; }
+  .reply-composer.composer { margin-inline: 69px 15px; }
+  .reply-composer .composer-body { display: block; }
+  .reply-composer .composer-actions { margin-top: 4px; }
+  .reply-children .post-actions { column-gap: 4px; }
+  .reply-children .post-action { min-width: 32px; padding-inline: 4px; }
 }
 
 @media (max-width: 365px) {
