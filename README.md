@@ -1,6 +1,8 @@
 # notAnX+
 
-A microblog built with React and FastAPI. The feed shows the latest posts, and members can reply to and like each post. Members have public profiles and roles.
+notAnX+ is a Twitter-style social platform for sharing short posts and joining conversations. Catch up on the latest posts in the timeline, search for a topic, and jump into a thread with a reply or a like.
+
+Members have public profiles, and community admins can manage roles, permissions, and reports. Built with React, TypeScript, and FastAPI, with SQLite for storage.
 
 ## Running on Windows
 
