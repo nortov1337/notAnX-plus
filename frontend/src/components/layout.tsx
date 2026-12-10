@@ -1,7 +1,8 @@
-import { ChevronUp, House, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Shield, UserRound } from 'lucide-react'
+import { ChevronUp, House, LogIn, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import logo from '../assets/logo.png'
+import { saveTheme, useResolvedTheme } from '../preferences'
 import { useSession } from '../session'
 import type { Account } from '../types'
 import { Avatar, Failure } from './common'
@@ -65,6 +66,20 @@ function AccountMenu({ account }: { account: Account }) {
   )
 }
 
+function ThemeToggle() {
+  const theme = useResolvedTheme()
+  const next = theme === 'dark' ? 'light' : 'dark'
+  const Icon = next === 'light' ? Sun : Moon
+
+  return (
+    <button type="button" className="theme-toggle" title={'Switch to ' + next + ' theme'}
+      aria-label={'Switch to ' + next + ' theme'} onClick={() => saveTheme(next)}>
+      <Icon size={21} />
+      <span>{next === 'light' ? 'Light' : 'Dark'}</span>
+    </button>
+  )
+}
+
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { account, loading } = useSession()
   const { pathname } = useLocation()
@@ -83,6 +98,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
           <ToggleIcon size={20} />
         </button>
       </div>
+      <ThemeToggle />
       <nav className="navigation" aria-label="Main navigation">
         <NavLink to="/" end title="Feed" aria-label="Feed"><House size={21} /><span>Feed</span></NavLink>
       </nav>

@@ -78,9 +78,11 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .brand span { color: var(--text); font-size: 1.5rem; letter-spacing: -.07em; font-weight: 750; }
 .brand b { color: var(--accent); margin-left: 2px; }
 .navigation { display: grid; gap: 6px; }
-.navigation a { display: flex; align-items: center; gap: 14px; padding: 11px 13px; border-radius: 10px; color: var(--muted); }
-.navigation a:hover, .navigation a.active { background: var(--hover); color: var(--text); }
+.navigation a, .theme-toggle { display: flex; align-items: center; gap: 14px; padding: 11px 13px; border-radius: 10px; color: var(--muted); }
+.navigation a:hover, .navigation a.active, .theme-toggle:hover { background: var(--hover); color: var(--text); }
 .navigation a.active { color: var(--accent); font-weight: 650; }
+.theme-toggle { border: 0; background: transparent; font: inherit; text-align: left; }
+.sidebar > .theme-toggle { width: 100%; margin-bottom: 8px; }
 .sidebar-account { margin-top: auto; }
 .sign-in-link { width: 100%; }
 .account-menu { position: relative; }
@@ -101,8 +103,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .account-popover a:hover, .account-popover button:hover { background: var(--hover); }
 .account-popover :focus-visible { outline-offset: -2px; }
 .account-popover .account-admin { margin-top: 5px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
-.sidebar-collapsed .sidebar :is(.brand span, .navigation a span, .user-copy, .account-chevron, .sign-in-link span) { display: none; }
-.sidebar-collapsed .sidebar :is(.sidebar-header, .navigation a, .account-trigger) { justify-content: center; }
+.sidebar-collapsed .sidebar :is(.brand span, .navigation a span, .theme-toggle span, .user-copy, .account-chevron, .sign-in-link span) { display: none; }
+.sidebar-collapsed .sidebar :is(.sidebar-header, .navigation a, .theme-toggle, .account-trigger) { justify-content: center; }
 .sidebar-collapsed .sidebar-header { flex-direction: column; }
 
 .button, .icon-button {
@@ -256,7 +258,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   .sidebar .brand { display: none; }
   .sidebar-header { order: 2; margin: 0; }
   .navigation { order: 1; margin-inline-start: auto; }
-  .navigation a { gap: 7px; padding: 9px; font-size: .86rem; }
+  .navigation a, .theme-toggle { gap: 7px; padding: 9px; font-size: .86rem; }
+  .sidebar > .theme-toggle { width: auto; margin: 0; order: 3; }
   .sidebar-account { margin: 0; min-width: 0; }
   .account-chevron { display: none; }
   .main-column { border-inline: 0; }
