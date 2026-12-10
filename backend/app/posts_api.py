@@ -8,7 +8,7 @@ from starlette.datastructures import UploadFile
 from .admin_schemas import PostKind, ReportCreate
 from .auth import Accounts
 from .dependencies import Db, SignedIn, Viewer
-from .models import ReplyAttachment
+from .models import ReplyAttachment, User
 from .posts import MAX_ATTACHMENT_BYTES, MAX_REPLY_ATTACHMENTS, Posts
 from .reports import Reports
 from .schemas import Id, Page, PostCreate, PostView
@@ -29,14 +29,34 @@ def feed(
     return Posts(db, access).page(before, limit, search=q.strip().casefold())
 
 
+def profile_user(username: str, db: Db) -> User:
+    user = Accounts(db).public_profile(username)
+    if user is None:
+        raise HTTPException(404, "User not found.")
+    return user
+
+
 @router.get("/users/{username}/posts")
 def profile_posts(
     username: str, db: Db, access: Viewer, before: Id | None = None, limit: Limit = 20
 ) -> Page[PostView]:
-    user = Accounts(db).public_profile(username)
-    if user is None:
-        raise HTTPException(404, "User not found.")
-    return Posts(db, access).page(before, limit, author_id=user.id)
+    return Posts(db, access).page(before, limit, author_id=profile_user(username, db).id)
+
+
+@router.get("/users/{username}/replies")
+def profile_replies(
+    username: str, db: Db, access: Viewer, before: Id | None = None, limit: Limit = 20
+) -> Page[PostView]:
+    return Posts(db, access).page(
+        before, limit, author_id=profile_user(username, db).id, kind="replies",
+    )
+
+
+@router.get("/users/{username}/likes")
+def profile_likes(
+    username: str, db: Db, access: Viewer, before: Id | None = None, limit: Limit = 20
+) -> Page[PostView]:
+    return Posts(db, access).page(before, limit, liked_by=profile_user(username, db).id)
 
 
 @router.get("/posts/{post_id}")

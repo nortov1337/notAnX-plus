@@ -90,11 +90,17 @@ class Posts:
 
     def page(
         self, before: int | None, limit: int, *, parent_id=None, author_id=None, moderation=False,
-        search="", kind: PostKind = "all", author=""
+        search="", kind: PostKind = "all", author="", liked_by: int | None = None,
     ):
         statement = self._rows()
-        if not moderation:
-            statement = statement.where(Post.parent_id == parent_id)
+        if liked_by is not None:
+            statement = statement.where(
+                Post.id.in_(select(Like.post_id).where(Like.user_id == liked_by))
+            )
+        elif not moderation:
+            statement = statement.where(
+                Post.parent_id.is_not(None) if kind == "replies" else Post.parent_id == parent_id
+            )
         if kind == "posts":
             statement = statement.where(Post.parent_id.is_(None))
         elif kind == "replies":

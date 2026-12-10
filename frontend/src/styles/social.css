@@ -98,6 +98,10 @@
 .reply-composer .button { min-height: 36px; padding: 5px 12px; }
 
 .profile-card { border-bottom: 1px solid var(--line); }
+.profile-tabs { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 9px 18px; border-bottom: 1px solid var(--line); }
+.profile-tabs button { border: 0; background: transparent; border-radius: 8px; padding: 8px 11px; color: var(--muted); font-size: .92rem; display: flex; align-items: center; gap: 7px; }
+.profile-tabs button:is(:hover, .active) { background: var(--hover); color: var(--accent); }
+.profile-tabs button.active { font-weight: 650; }
 .profile-cover {
   position: relative;
   height: 124px;

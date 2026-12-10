@@ -363,10 +363,13 @@ def test_public_feed_thread_profile_and_session(clients):
     response = reader.put(f"/api/posts/{second['id']}/like")
     assert response.json()["liked"] is True
     assert reader.put(f"/api/posts/{second['id']}/like").json()["likes"] == 1
+    guest = new_client()
+    assert guest.get("/api/users/reader/replies").json()["items"][0]["id"] == reply["id"]
+    assert guest.get("/api/users/reader/likes").json()["items"][0]["id"] == second["id"]
     assert reader.delete(f"/api/posts/{second['id']}/like").json()["likes"] == 0
+    assert guest.get("/api/users/reader/likes").json()["items"] == []
     assert reader.delete(f"/api/posts/{second['id']}").status_code == 403
 
-    guest = new_client()
     first_page = guest.get("/api/posts?limit=1").json()
     assert [post["id"] for post in first_page["items"]] == [second["id"]]
     assert guest.get(f"/api/posts?before={first_page['next_cursor']}").json()["items"][0]["id"] == first["id"]

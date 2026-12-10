@@ -1,4 +1,5 @@
-import { AudioLines, CalendarDays, Pencil } from 'lucide-react'
+import { AudioLines, CalendarDays, Heart, MessageCircle, Pencil } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Avatar, Badges, displayDate, Empty, Failure, Loading } from '../components/common'
 import { Composer, PostsList, ReplyBranch } from '../components/posts'
@@ -52,14 +53,37 @@ export function Thread() {
   )
 }
 
+const profileTabs = [
+  {
+    id: 'posts', label: 'Posts', icon: AudioLines,
+    empty: <Empty icon={<AudioLines size={26} />} title="No posts yet" />,
+  },
+  {
+    id: 'replies', label: 'Replies', icon: MessageCircle,
+    empty: <Empty icon={<MessageCircle size={26} />} title="No replies yet" />,
+  },
+  {
+    id: 'likes', label: 'Likes', icon: Heart,
+    empty: <Empty icon={<Heart size={26} />} title="No liked posts yet" />,
+  },
+] as const
+
+type ProfileTab = typeof profileTabs[number]['id']
+
 export function Profile() {
   const { username } = useParams()
   const path = '/users/' + encodeURIComponent(username ?? '')
   const profile = useResource<User>(path)
-  const posts = usePage<Post>(path + '/posts')
   const { account } = useSession()
   const user = profile.data
   const isSelf = account?.id === user?.id
+  const [tab, setTab] = useState<ProfileTab>('posts')
+  const pages = {
+    posts: usePage<Post>(path + '/posts', !!user && tab === 'posts'),
+    replies: usePage<Post>(path + '/replies', !!user && tab === 'replies'),
+    likes: usePage<Post>(path + '/likes', !!user && tab === 'likes'),
+  }
+  const active = profileTabs.find((item) => item.id === tab) ?? profileTabs[0]
   return (
     <>
       <header className="page-header header-inline">
@@ -93,8 +117,20 @@ export function Profile() {
               <p className="joined muted"><CalendarDays size={15} /> Joined {displayDate(user.created_at)}</p>
             </div>
           </div>
-          <div className="section-heading"><h2>Posts</h2></div>
-          <PostsList posts={posts} empty={<Empty icon={<AudioLines size={26} />} title="No posts yet" />} />
+          <nav className="profile-tabs" aria-label="Profile activity">
+            {profileTabs.map(({ id, label, icon: Icon }) => (
+              <button
+                type="button"
+                key={id}
+                className={tab === id ? 'active' : undefined}
+                aria-current={tab === id ? 'page' : undefined}
+                onClick={() => setTab(id)}
+              >
+                <Icon size={16} /> {label}
+              </button>
+            ))}
+          </nav>
+          <PostsList posts={pages[tab]} empty={active.empty} />
         </>
       )}
     </>
