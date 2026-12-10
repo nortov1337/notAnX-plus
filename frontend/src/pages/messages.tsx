@@ -140,7 +140,7 @@ function MessagesView({ username }: { username?: string }) {
   }, [])
 
   return (
-    <>
+    <div className="messages-page">
       <header className="page-header header-inline">
         <h1>Messages</h1>
         <Link className="text-button" to="/">Back to feed</Link>
@@ -168,7 +168,7 @@ function MessagesView({ username }: { username?: string }) {
           </div>
         )}
       </div>
-    </>
+    </div>
   )
 }
 
