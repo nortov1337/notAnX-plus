@@ -176,11 +176,15 @@
   .role-row { display: flex; align-items: center; }
   .role-select { flex: 1; min-width: 0; }
   .role-order { padding: 0 5px 0 0; }
+  .role-properties { grid-template-columns: minmax(0, 1fr); }
   .member-row { align-items: flex-start; flex-wrap: wrap; }
   .overview-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .overview-stat dt { align-items: flex-start; }
   .overview-stat dt svg { margin-top: 2px; }
   .admin-panel { padding-inline: 12px; }
   .activity-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .moderation-filters, .audit-list li { grid-template-columns: minmax(0, 1fr); }
+  .moderation-filters, .audit-list li, .visitor-fields { grid-template-columns: minmax(0, 1fr); }
+  .visitor-fields dd { margin-bottom: 6px; }
+  .admin-controls { width: 100%; }
+  .admin-heading .search, .admin-controls .search { width: 100%; }
 }

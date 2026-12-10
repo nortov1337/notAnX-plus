@@ -204,12 +204,26 @@
 
 @media (max-width: 720px) {
   .guest-composer, .composer, .post, .profile-content { padding-inline: 15px; }
+  .post { padding-block: 13px 7px; }
   .post-date { margin-left: 0; }
+  .post-actions { gap: 2px 10px; }
+  .post-action { min-width: 40px; min-height: 40px; }
   .discussion.has-replies, .feed-discussion.has-replies { --reply-line-x: 36px; }
-  .discussion > .reply-children, .feed-discussion > .reply-children { margin-inline-start: 36px; }
+  .reply-children { margin-inline-start: 20px; }
+  .discussion > .reply-children, .feed-discussion > .reply-children { margin-inline-start: 24px; }
+  .reply-children .post { padding: 10px 12px 4px; }
   .reply-composer.composer { order: 1; flex-basis: 100%; }
   .reply-children .post-actions { column-gap: 4px; }
-  .reply-children .post-action { min-width: 32px; padding-inline: 4px; }
+  .reply-children .post-action { min-width: 36px; padding-inline: 4px; }
+  .profile-cover { height: 104px; }
+  .profile-content h2 { font-size: 1.32rem; }
+  .search-results { max-height: min(60dvh, 380px); }
+}
+
+@media (max-width: 380px) {
+  .guest-composer, .composer, .post, .profile-content { padding-inline: 12px; }
+  .post { gap: 9px; }
+  .reply-children .post { padding-inline: 9px; }
 }
 
 @media (max-width: 365px) {
