@@ -1,38 +1,26 @@
-import { AudioLines, CalendarDays, Pencil, Search } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { Avatar, Badges, displayDate, Empty, Failure, Loading, SearchForm } from '../components/common'
+import { AudioLines, CalendarDays, Pencil } from 'lucide-react'
+import { Link, useParams } from 'react-router'
+import { Avatar, Badges, displayDate, Empty, Failure, Loading } from '../components/common'
 import { Composer, PostsList, ReplyBranch } from '../components/posts'
 import { AvatarPicker, BannerPicker } from '../components/profile-image'
+import { SearchBox } from '../components/search'
 import { usePage, useResource } from '../resources'
 import { useSession } from '../session'
 import type { Post, User } from '../types'
 
 export function Feed() {
-  const [query, setQuery] = useSearchParams()
-  const search = Array.from((query.get('q') ?? '').trim()).slice(0, 280).join('')
-  const posts = usePage<Post>(search ? '/posts?q=' + encodeURIComponent(search) : '/posts')
-
-  function searchPosts(value: string) {
-    const next = new URLSearchParams(query)
-    if (value) next.set('q', value)
-    else next.delete('q')
-    setQuery(next)
-  }
+  const posts = usePage<Post>('/posts')
 
   return (
     <>
       <header className="page-header header-inline feed-header">
         <h1>Feed</h1>
         <div className="feed-search">
-          <SearchForm initial={search} label="Search posts" placeholder="Search posts" maxLength={280} onSearch={searchPosts} />
-          {search && <button className="text-button" type="button" onClick={() => searchPosts('')}>Clear search</button>}
+          <SearchBox />
         </div>
       </header>
-      <Composer onPost={posts.refresh} focus={query.has('compose')} />
-      <PostsList posts={posts} empty={search
-        ? <Empty icon={<Search size={26} />} title="No matching posts" />
-        : <Empty icon={<AudioLines size={27} />} title="The feed is quiet">New posts will appear here.</Empty>
-      } />
+      <Composer onPost={posts.refresh} />
+      <PostsList posts={posts} empty={<Empty icon={<AudioLines size={27} />} title="The feed is quiet">New posts will appear here.</Empty>} />
     </>
   )
 }

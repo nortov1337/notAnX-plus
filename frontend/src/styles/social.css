@@ -153,6 +153,33 @@
 .profile-bio { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 9px; }
 .joined { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: .87rem; }
 
+.search-box { position: relative; flex: 1 1 180px; }
+.search-box .search { width: 100%; }
+.search-results {
+  position: absolute; z-index: 6; top: calc(100% + 6px); inset-inline: 0;
+  max-height: min(70vh, 440px); overflow-y: auto; padding: 5px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+  box-shadow: 0 8px 24px #0006;
+}
+.search-results h2 {
+  padding: 8px 9px 4px; color: var(--muted); font-size: .7rem; font-weight: 650;
+  letter-spacing: .07em; text-transform: uppercase;
+}
+.search-results a {
+  display: flex; align-items: center; gap: 10px; padding: 7px 9px;
+  border-radius: 7px; color: var(--text); text-align: left;
+}
+.search-results a:hover { background: var(--hover); }
+.search-results :focus-visible { outline-offset: -2px; }
+.search-results .user-copy strong { font-size: .9rem; }
+.search-note { padding: 9px 10px; color: var(--muted); font-size: .88rem; }
+.search-post { align-items: flex-start; }
+.search-post-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.search-post .post-text {
+  display: -webkit-box; margin: 0; overflow: hidden;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+
 @media (max-width: 720px) {
   .guest-composer, .composer, .post, .profile-content { padding-inline: 15px; }
   .post-date { margin-left: 0; }
