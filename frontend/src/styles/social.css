@@ -117,15 +117,15 @@
   align-items: center;
   gap: 6px;
   padding: 7px 11px;
-  border: 1px solid #ffffff2e;
+  min-height: 34px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: #111214cc;
-  color: #f1f2f4;
+  background: var(--surface);
+  color: var(--text);
   font-size: .82rem;
   font-weight: 620;
-  backdrop-filter: blur(4px);
 }
-.banner-picker-button:hover:not(:disabled) { background: #111214e6; border-color: #ffffff55; }
+.banner-picker-button:hover:not(:disabled) { background: var(--hover); }
 .avatar-picker { display: inline-grid; justify-items: start; gap: 6px; }
 .avatar-picker-button { position: relative; display: inline-flex; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; }
 .avatar-picker-button:hover:not(:disabled) .avatar { border-color: var(--accent); }
@@ -137,10 +137,11 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--line);
+  border: 1px solid #ffffff2e;
   border-radius: 50%;
-  background: var(--panel);
-  color: var(--accent);
+  background: #111214cc;
+  box-shadow: 0 1px 5px #0007;
+  color: #fff;
 }
 .avatar-picker .failure { max-width: 280px; margin-inline: 0; }
 .image-spinner { animation: spin .9s linear infinite; }
@@ -169,3 +170,7 @@
 }
 .report-form { max-width: 470px; margin-top: 12px; }
 .report-sent { font-size: .82rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .image-spinner { animation: none; }
+}
