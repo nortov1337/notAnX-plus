@@ -223,6 +223,7 @@ class ConversationView(BaseModel):
     user: UserView
     messages: list[MessageView]
     can_send: bool
+    has_more: bool
 
 
 class Page[T](BaseModel):

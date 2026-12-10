@@ -891,8 +891,8 @@ def test_direct_messages_respect_privacy_and_unread_state(clients):
     assert bob.post("/api/messages/alice", json={"text": "   "}).status_code == 422
 
     sent = bob.post("/api/messages/alice", json={"text": "Hi Alice"}).json()
-    assert [message["text"] for message in sent["messages"]] == ["Hi Alice"]
-    assert sent["messages"][0]["mine"] is True
+    assert sent["text"] == "Hi Alice"
+    assert sent["mine"] is True
     assert bob.post("/api/messages/alice", json={"text": "How are you?"}).status_code == 201
 
     summaries = alice.get("/api/messages").json()
@@ -903,7 +903,15 @@ def test_direct_messages_respect_privacy_and_unread_state(clients):
     assert summaries[0]["unread"] == 2
     thread = alice.get("/api/messages/bob").json()
     assert [message["mine"] for message in thread["messages"]] == [False, False]
-    assert alice.post("/api/messages/bob/read").status_code == 204
+    last_seen = thread["messages"][-1]["id"]
+    next_message = bob.post("/api/messages/alice", json={"text": "Still unread"}).json()
+    assert alice.post("/api/messages/bob/read").status_code == 422
+    for _ in range(2):
+        assert alice.post("/api/messages/bob/read", json={"through_id": last_seen}).status_code == 204
+        assert alice.get("/api/messages").json()[0]["unread"] == 1
+    delta = alice.get("/api/messages/bob", params={"after": last_seen}).json()
+    assert [message["id"] for message in delta["messages"]] == [next_message["id"]]
+    assert alice.post("/api/messages/bob/read", json={"through_id": next_message["id"]}).status_code == 204
     assert alice.get("/api/messages").json()[0]["unread"] == 0
     assert bob.get("/api/messages").json()[0]["unread"] == 0
 
@@ -921,3 +929,38 @@ def test_direct_messages_respect_privacy_and_unread_state(clients):
 
     assert alice.request("DELETE", "/api/me", json={"current_password": PASSWORD}).status_code == 204
     assert bob.get("/api/messages").json() == []
+
+
+def test_message_history_and_new_messages_use_bounded_pages(clients):
+    _, new_client = clients
+    alice, bob = new_client(), new_client()
+    register(alice, "alice")
+    register(bob, "bob")
+    path = "/api/messages/bob"
+    ids = []
+    for number in range(103):
+        sent = bob.post("/api/messages/alice", json={"text": f"Message {number}"})
+        assert sent.status_code == 201
+        ids.append(sent.json()["id"])
+
+    latest = alice.get(path).json()
+    assert latest["has_more"] is True
+    assert [message["id"] for message in latest["messages"]] == ids[53:]
+    older = alice.get(path, params={"before": ids[53]}).json()
+    assert older["has_more"] is True
+    assert [message["id"] for message in older["messages"]] == ids[3:53]
+    oldest = alice.get(path, params={"before": ids[3]}).json()
+    assert oldest["has_more"] is False
+    assert [message["id"] for message in oldest["messages"]] == ids[:3]
+
+    new = alice.get(path, params={"after": ids[0]}).json()
+    assert new["has_more"] is True
+    assert [message["id"] for message in new["messages"]] == ids[1:51]
+    new = alice.get(path, params={"after": ids[50]}).json()
+    assert new["has_more"] is True
+    assert [message["id"] for message in new["messages"]] == ids[51:101]
+    new = alice.get(path, params={"after": ids[100]}).json()
+    assert new["has_more"] is False
+    assert [message["id"] for message in new["messages"]] == ids[101:]
+    assert alice.get(path, params={"after": ids[-1]}).json()["messages"] == []
+    assert alice.get(path, params={"before": ids[-1], "after": ids[0]}).status_code == 422

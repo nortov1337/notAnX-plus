@@ -55,6 +55,7 @@ export interface Conversation {
   user: User
   messages: Message[]
   can_send: boolean
+  has_more: boolean
 }
 
 export interface ConversationSummary {

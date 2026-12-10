@@ -11,6 +11,9 @@ from .permissions import Access
 from .schemas import ConversationSummary, ConversationView, MessageView, UserView
 
 
+MESSAGE_PAGE_SIZE = 50
+
+
 class Messages:
     def __init__(self, db: Session, access: Access):
         self.db = db
@@ -73,19 +76,29 @@ class Messages:
             ))
         return summaries
 
-    def thread(self, username: str):
+    def thread(self, username: str, *, before: int | None = None, after: int | None = None):
         viewer = self.access.user
         target = self._target(username)
         if target.id == viewer.id:
             raise HTTPException(422, "You cannot send messages to yourself.")
         conversation = self._conversation(viewer.id, target.id)
-        messages = [] if conversation is None else self.db.scalars(
-            select(Message).where(Message.conversation_id == conversation.id).order_by(Message.id)
-        ).all()
+        messages = []
+        if conversation is not None:
+            statement = select(Message).where(Message.conversation_id == conversation.id)
+            if before is not None:
+                statement = statement.where(Message.id < before)
+            if after is not None:
+                statement = statement.where(Message.id > after)
+            order = Message.id if after is not None else Message.id.desc()
+            messages = list(self.db.scalars(statement.order_by(order).limit(MESSAGE_PAGE_SIZE + 1)))
+        page = messages[:MESSAGE_PAGE_SIZE]
+        if after is None:
+            page.reverse()
         return ConversationView(
             user=UserView.from_user(target),
-            messages=[self._message(message, viewer.id) for message in messages],
+            messages=[self._message(message, viewer.id) for message in page],
             can_send=self._can_send(target),
+            has_more=len(messages) > MESSAGE_PAGE_SIZE,
         )
 
     def send(self, username: str, text: str):
@@ -103,11 +116,12 @@ class Messages:
             self.db.add(conversation)
         conversation.last_message_at = utcnow()
         self.db.flush()
-        self.db.add(Message(conversation_id=conversation.id, sender_id=viewer.id, text=text))
+        message = Message(conversation_id=conversation.id, sender_id=viewer.id, text=text)
+        self.db.add(message)
         self.db.flush()
-        return self.thread(username)
+        return self._message(message, viewer.id)
 
-    def mark_read(self, username: str):
+    def mark_read(self, username: str, through_id: int):
         viewer = self.access.user
         target = self._target(username)
         conversation = self._conversation(viewer.id, target.id)
@@ -117,6 +131,7 @@ class Messages:
             update(Message).where(
                 Message.conversation_id == conversation.id,
                 Message.sender_id == target.id,
+                Message.id <= through_id,
                 Message.read_at.is_(None),
             ).values(read_at=utcnow())
         )

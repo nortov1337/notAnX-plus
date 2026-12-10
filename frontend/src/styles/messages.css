@@ -1,7 +1,7 @@
 .messages-page {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  height: 100dvh;
 }
 .messages-layout {
   display: grid;
@@ -101,6 +101,7 @@
 .message.mine .message-bubble time { color: #37475c; }
 .messages-note { padding: 16px; font-size: .88rem; }
 .message-scroll .messages-note { text-align: center; padding: 22px 10px; }
+.older-messages { justify-self: center; }
 
 .message-composer {
   display: grid;
@@ -130,15 +131,15 @@
   .messages-layout { grid-template-columns: minmax(0, 1fr); }
   .messages-list { overflow-y: auto; border-inline-end: 0; border-bottom: 1px solid var(--line); }
   .messages-panel { min-height: 0; flex: 1; }
-  .messages-layout:not(:has(.message-row[aria-current="page"])) .messages-panel { display: none; }
-  .messages-layout:has(.message-row[aria-current="page"]) .messages-list { display: none; }
+  .messages-layout:not(.conversation-open) .messages-panel { display: none; }
+  .messages-layout.conversation-open .messages-list { display: none; }
   .conversation-back { display: inline-flex; }
   .message-scroll { min-height: 0; }
   .message-bubble { max-width: 86%; }
 }
 
 @media (max-width: 720px) {
-  .messages-page { min-height: calc(100dvh - 61px - env(safe-area-inset-bottom)); }
+  .messages-page { height: calc(100dvh - 61px - env(safe-area-inset-bottom)); }
   .message-composer { padding-inline: 12px; }
   .messages-list .empty { padding: 28px 12px; }
 }
