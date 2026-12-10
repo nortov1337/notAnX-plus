@@ -35,6 +35,21 @@ def timeline(
     )
 
 
+@router.get("/bookmarks")
+def bookmarks(db: Db, access: SignedIn, before: Id | None = None, limit: Limit = 20) -> Page[PostView]:
+    return Posts(db, access).page(before, limit, bookmarks=True)
+
+
+@router.put("/posts/{post_id}/bookmark", status_code=204)
+def save_post(post_id: Id, db: Db, access: SignedIn):
+    Posts(db, access).set_bookmark(post_id, True)
+
+
+@router.delete("/posts/{post_id}/bookmark", status_code=204)
+def unsave_post(post_id: Id, db: Db, access: SignedIn):
+    Posts(db, access).set_bookmark(post_id, False)
+
+
 def profile_user(username: str, db: Db) -> User:
     user = Accounts(db).public_profile(username)
     if user is None:

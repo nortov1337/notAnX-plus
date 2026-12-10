@@ -1,4 +1,4 @@
-import { ChevronUp, House, LogIn, LogOut, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound, Users } from 'lucide-react'
+import { Bookmark, ChevronUp, House, LogIn, LogOut, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound, Users } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import logo from '../assets/logo.png'
@@ -116,6 +116,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {account && (
           <NavLink to="/messages" title="Messages" aria-label="Messages">
             <MessageCircle size={21} /><span>Messages</span>
+          </NavLink>
+        )}
+        {account && (
+          <NavLink to="/bookmarks" title="Bookmarks" aria-label="Bookmarks">
+            <Bookmark size={21} /><span>Bookmarks</span>
           </NavLink>
         )}
       </nav>

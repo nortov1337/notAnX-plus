@@ -60,6 +60,43 @@ def create_post(client, text, parent_id=None):
     return result.json()
 
 
+def test_bookmarks_are_private_and_support_posts_and_replies(clients):
+    owner, new_client = clients
+    member = new_client()
+    register(member, "reader")
+    guest = new_client()
+    post = create_post(owner, "A post")
+    reply = create_post(owner, "A reply", post["id"])
+    collection = "/api/bookmarks"
+    post_path = f"/api/posts/{post['id']}"
+    reply_path = f"/api/posts/{reply['id']}"
+
+    assert guest.get(collection).status_code == 401
+    assert guest.put(post_path + "/bookmark").status_code == 401
+    assert guest.delete(post_path + "/bookmark").status_code == 401
+    for path in (post_path, post_path, reply_path):
+        assert member.put(path + "/bookmark").status_code == 204
+
+    first_page = member.get(collection, params={"limit": 1}).json()
+    assert [item["id"] for item in first_page["items"]] == [reply["id"]]
+    assert first_page["items"][0]["saved"] is True
+    second_page = member.get(collection, params={"before": first_page["next_cursor"]}).json()
+    assert [item["id"] for item in second_page["items"]] == [post["id"]]
+    assert owner.get(collection).json()["items"] == []
+    assert owner.get(post_path).json()["saved"] is False
+    assert guest.get(post_path).json()["saved"] is False
+    assert member.get(post_path).json()["top_reply"]["saved"] is True
+
+    assert owner.delete(reply_path + "/bookmark").status_code == 204
+    assert member.delete(post_path + "/bookmark").status_code == 204
+    assert member.delete(post_path + "/bookmark").status_code == 204
+    assert member.get(post_path).json()["saved"] is False
+    assert [item["id"] for item in member.get(collection).json()["items"]] == [reply["id"]]
+    assert owner.delete(reply_path).status_code == 204
+    assert member.get(collection).json()["items"] == []
+    assert member.put(reply_path + "/bookmark").status_code == 404
+
+
 def test_username_changes_keep_public_links_and_reserve_old_names(clients):
     owner, new_client = clients
     member = new_client()

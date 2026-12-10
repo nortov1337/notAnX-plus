@@ -84,6 +84,7 @@ export interface PostSummary {
   replies: number
   reply_limit_reached: boolean
   liked: boolean
+  saved: boolean
   can_delete: boolean
   attachments: { id: number; name: string }[]
 }

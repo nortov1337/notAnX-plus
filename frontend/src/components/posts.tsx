@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Feather, Flag, Heart, MessageCircle, Paperclip, Trash2, X } from 'lucide-react'
+import { Bookmark, ChevronDown, ChevronUp, Ellipsis, Feather, Flag, Heart, MessageCircle, Paperclip, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -137,7 +137,7 @@ export function Composer({ onPost, parentId, focus = false }: {
 
 interface PostCardProps {
   post: PostSummary
-  onChange: (post: Pick<Post, 'likes' | 'liked'>) => void | Promise<void>
+  onChange: (post: Partial<Pick<Post, 'likes' | 'liked' | 'saved'>>) => void | Promise<void>
   onDelete: () => void | Promise<void>
 }
 
@@ -154,8 +154,15 @@ function PostCard({ post, onChange, onDelete, replyActions, replyComposer, avata
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [reported, setReported] = useState(false)
+  const menu = useRef<HTMLDetailsElement>(null)
+  const menuTrigger = useRef<HTMLElement>(null)
   const path = '/posts/' + post.id
   const profile = '/u/' + post.author.username
+
+  function closeMenu() {
+    if (menu.current) menu.current.open = false
+    menuTrigger.current?.focus()
+  }
 
   async function mutate(action: () => Promise<void>) {
     if (pending) return
@@ -221,24 +228,49 @@ function PostCard({ post, onChange, onDelete, replyActions, replyComposer, avata
             </button>
           )}
           {replyComposer}
-          {post.can_delete && (
-            <button
-              className="post-action post-delete"
-              type="button"
-              onClick={() => { setReporting(false); setConfirmDelete(!confirmDelete) }}
-              disabled={pending}
-              title="Delete post"
-              aria-label="Delete post"
-              aria-expanded={confirmDelete}
-            ><Trash2 size={17} /></button>
-          )}
-          {post.text !== null && account && account.id !== post.author.id && !reported && (
-            <button type="button" className="post-action" aria-label="Report post" title="Report post"
-              aria-expanded={reporting} onClick={() => { setConfirmDelete(false); setReporting(!reporting) }}>
-              <Flag size={16} />
-            </button>
-          )}
           {reported && <span className="muted report-sent" role="status">Report sent</span>}
+          {post.text !== null && account && (
+            <details className="post-menu" ref={menu}
+              onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                  event.currentTarget.open = false
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && menu.current?.open) closeMenu()
+              }}>
+              <summary className="post-action" aria-label="Post actions" title="Post actions" ref={menuTrigger}>
+                <Ellipsis size={19} />
+              </summary>
+              <div className="post-menu-options">
+                <button type="button" disabled={pending} onClick={() => {
+                  closeMenu()
+                  void mutate(async () => {
+                    const saved = !post.saved
+                    await send(path + '/bookmark', saved ? 'PUT' : 'DELETE')
+                    await onChange({ saved })
+                  })
+                }}>
+                  <Bookmark size={16} fill={post.saved ? 'currentColor' : 'none'} />
+                  {post.saved ? 'Remove bookmark' : 'Save'}
+                </button>
+                {post.can_delete && (
+                  <button type="button" disabled={pending} onClick={() => {
+                    closeMenu()
+                    setReporting(false)
+                    setConfirmDelete(!confirmDelete)
+                  }}><Trash2 size={16} /> Delete post</button>
+                )}
+                {account.id !== post.author.id && !reported && (
+                  <button type="button" onClick={() => {
+                    closeMenu()
+                    setConfirmDelete(false)
+                    setReporting(!reporting)
+                  }}><Flag size={16} /> Report post</button>
+                )}
+              </div>
+            </details>
+          )}
         </div>
         {reporting && post.text !== null && account && account.id !== post.author.id && (
           <ReportForm postId={post.id} onCancel={() => setReporting(false)} onSent={() => {
@@ -346,10 +378,11 @@ export function ReplyBranch({ post, onChange, onDelete, onDiscussionChange, root
   )
 }
 
-export function PostsList({ posts, empty, threaded = false, onRepliesChange }: {
+export function PostsList({ posts, empty, threaded = false, bookmarks = false, onRepliesChange }: {
   posts: ReturnType<typeof usePage<Post>>
   empty: ReactNode
   threaded?: boolean
+  bookmarks?: boolean
   onRepliesChange?: () => Promise<void>
 }) {
   function updatePost(id: number, change: (post: Post) => Post) {
@@ -359,23 +392,31 @@ export function PostsList({ posts, empty, threaded = false, onRepliesChange }: {
     }))
   }
 
+  function removePost(id: number) {
+    posts.update((page) => ({ ...page, items: page.items.filter((item) => item.id !== id) }))
+  }
+
   return (
     <>
       <Failure error={posts.error} retry={posts.refresh} />
       {posts.loading && !posts.data && <Loading />}
-      {posts.data?.items.length === 0 && empty}
+      {posts.data?.items.length === 0 && posts.data.next_cursor === null && empty}
       {posts.data?.items.map((post) => {
         const card: PostCardProps = {
           post,
           onChange: async (change) => {
-            updatePost(post.id, (current) => ({ ...current, ...change }))
+            if (bookmarks && change.saved === false) {
+              removePost(post.id)
+            } else {
+              updatePost(post.id, (current) => ({ ...current, ...change }))
+            }
             await onRepliesChange?.()
           },
           onDelete: async () => {
             if (threaded) {
               updatePost(post.id, (current) => ({ ...current, text: null, can_delete: false }))
             } else {
-              posts.update((page) => ({ ...page, items: page.items.filter((item) => item.id !== post.id) }))
+              removePost(post.id)
             }
             await onRepliesChange?.()
           },

@@ -39,8 +39,20 @@
 .post-action:hover:not(:disabled) { color: var(--accent); background: var(--hover); }
 .post-action:disabled:not(.liked) { opacity: .6; }
 .post-action.liked { color: var(--liked); }
-.post-action.post-delete { margin-left: auto; }
-.post-action.post-delete:hover { color: var(--danger); }
+.post-menu { position: relative; margin-inline-start: auto; }
+.post-menu summary { cursor: pointer; list-style: none; }
+.post-menu summary::-webkit-details-marker { display: none; }
+.post-menu-options {
+  position: absolute; z-index: 2; inset-inline-end: 0; top: 100%; width: max-content;
+  padding: 4px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); box-shadow: 0 8px 24px #0006;
+}
+.post-menu-options button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px;
+  padding: 4px 9px; border: 0; border-radius: 5px; background: none; color: var(--text);
+  text-align: start; font-size: .86rem;
+}
+.post-menu-options button:hover:not(:disabled) { background: var(--hover); }
 .post .failure { margin-inline: 0; }
 .reply-branch > .post { border-bottom: 0; }
 .feed-discussion { border-bottom: 1px solid var(--line); }

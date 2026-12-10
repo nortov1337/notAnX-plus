@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, aliased, selectinload
 
 from .admin_schemas import PostKind
 from .audit import record_admin_event
-from .models import Follow, Like, Post, PostReport, ReplyAttachment, User, utcnow
+from .models import Bookmark, Follow, Like, Post, PostReport, ReplyAttachment, User, utcnow
 from .permissions import Access
 from .schemas import AttachmentView, Page, PostCreate, PostSummary, PostView, UserView
 
@@ -41,7 +41,12 @@ class Posts:
             if user
             else literal(False)
         )
-        return select(Post, likes, replies, liked, self._reply_limit_reached()).options(
+        saved = (
+            exists().where(Bookmark.post_id == Post.id, Bookmark.user_id == user.id)
+            if user
+            else literal(False)
+        )
+        return select(Post, likes, replies, liked, self._reply_limit_reached(), saved).options(
             selectinload(Post.author), selectinload(Post.attachments),
         )
 
@@ -52,7 +57,7 @@ class Posts:
         )
 
     def _view(self, post: Post, likes: int, replies: int, liked: bool, reply_limit_reached: bool,
-              *, top_reply: PostSummary | None = None):
+              saved: bool, *, top_reply: PostSummary | None = None):
         deleted = post.deleted_at is not None
         return PostView(
             id=post.id,
@@ -64,6 +69,7 @@ class Posts:
             replies=replies,
             reply_limit_reached=reply_limit_reached,
             liked=liked and not deleted,
+            saved=saved and not deleted,
             can_delete=not deleted and self._can_delete(post),
             attachments=[] if deleted else [
                 AttachmentView(id=file.id, name=file.name) for file in post.attachments
@@ -91,10 +97,14 @@ class Posts:
     def page(
         self, before: int | None, limit: int, *, parent_id=None, author_id=None, moderation=False,
         search="", kind: PostKind = "all", author="", liked_by: int | None = None,
-        following_id: int | None = None,
+        following_id: int | None = None, bookmarks: bool = False,
     ):
         statement = self._rows()
-        if liked_by is not None:
+        if bookmarks:
+            statement = statement.where(
+                Post.id.in_(select(Bookmark.post_id).where(Bookmark.user_id == self.access.user.id))
+            )
+        elif liked_by is not None:
             statement = statement.where(
                 Post.id.in_(select(Like.post_id).where(Like.user_id == liked_by))
             )
@@ -178,6 +188,16 @@ class Posts:
             self.db.delete(existing_like)
         return self.view(post_id)
 
+    def set_bookmark(self, post_id: int, wanted: bool):
+        if wanted:
+            self.existing(post_id)
+        user_id = self.access.user.id
+        bookmark = self.db.get(Bookmark, (user_id, post_id))
+        if wanted and bookmark is None:
+            self.db.add(Bookmark(user_id=user_id, post_id=post_id))
+        elif not wanted and bookmark is not None:
+            self.db.delete(bookmark)
+
     def remove(self, post_id: int):
         post = self.existing(post_id, allow_deleted=True)
         if not self._can_delete(post):
@@ -187,6 +207,7 @@ class Posts:
             post.deleted_at = removed_at
             post.text = ""
             self.db.execute(delete(ReplyAttachment).where(ReplyAttachment.post_id == post.id))
+            self.db.execute(delete(Bookmark).where(Bookmark.post_id == post.id))
             self.db.execute(
                 update(PostReport).where(PostReport.post_id == post.id, PostReport.status == "open")
                 .values(status="removed", resolved_at=removed_at)

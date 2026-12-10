@@ -196,6 +196,7 @@ class PostSummary(BaseModel):
     replies: int
     reply_limit_reached: bool
     liked: bool
+    saved: bool
     can_delete: bool
     attachments: list[AttachmentView]
 

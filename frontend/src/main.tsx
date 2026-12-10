@@ -12,6 +12,7 @@ import { OverviewPage } from './pages/admin/overview'
 import { ReportsPage } from './pages/admin/reports'
 import { RolesPage } from './pages/admin/roles'
 import { AuthPage } from './pages/auth'
+import { Bookmarks } from './pages/bookmarks'
 import { Messages } from './pages/messages'
 import { SettingsPage } from './pages/settings'
 import { Feed, Profile, Thread } from './pages/social'
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<Layout />}>
           <Route index element={<Feed />} />
           <Route path="following" element={<Feed following />} />
+          <Route path="bookmarks" element={<Bookmarks />} />
           <Route path="messages" element={<Messages />} />
           <Route path="messages/:username" element={<Messages />} />
           <Route path="posts/:id" element={<Thread />} />
