@@ -60,8 +60,8 @@ export function FriendButton({ profile, onChange }: {
             <button type="button" className="button primary" disabled={pending} onClick={() => void mutate('PUT')}>
               <UserPlus size={16} /> {pending ? 'Accepting…' : 'Accept request'}
             </button>
-            <button type="button" className="text-button" disabled={pending} onClick={() => void mutate('DELETE')}>
-              Decline
+            <button type="button" className="button danger" disabled={pending} onClick={() => void mutate('DELETE')}>
+              <X size={16} /> Decline
             </button>
           </>
         )}
