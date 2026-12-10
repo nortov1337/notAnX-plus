@@ -6,23 +6,27 @@ from .account_deletion import delete_account
 from .auth import COOKIE, Accounts
 from .dependencies import Db, SignedIn, Viewer
 from .follows import Follows
+from .friends import Friendships
 from .models import User
 from .permissions import ADMIN_PERMISSIONS, Access
 from .profile_images import ProfileImages
 from .schemas import (
-    AccountExport, AccountView, Id, Page, PasswordConfirmation, PasswordEdit, ProfileEdit, ProfileView, SessionId,
-    SessionView, SignIn, SignUp, UsernameEdit, UserView,
+    AccountExport, AccountView, Id, Page, PasswordConfirmation, PasswordEdit, PrivacyEdit, ProfileEdit, ProfileView,
+    SessionId, SessionView, SignIn, SignUp, UsernameEdit, UserView,
 )
 
 
 router = APIRouter()
 
 
-def account_view(access: Access):
+def account_view(access: Access, db: Db):
     return AccountView(
         **UserView.from_user(access.user).model_dump(),
         permissions=sorted(access.permissions),
         can_access_admin=bool(access.permissions & ADMIN_PERMISSIONS),
+        dm_privacy=access.user.dm_privacy,
+        friend_request_privacy=access.user.friend_request_privacy,
+        friend_requests=Friendships(db).incoming_count(access.user.id),
     )
 
 
@@ -44,14 +48,14 @@ def clear_session_cookie(request: Request, response: Response):
 def register(details: SignUp, db: Db, request: Request, response: Response) -> AccountView:
     user = Accounts(db).create(details)
     open_session(user, db, request, response)
-    return account_view(Access(db, user))
+    return account_view(Access(db, user), db)
 
 
 @router.post("/auth/login")
 def login(details: SignIn, db: Db, request: Request, response: Response) -> AccountView:
     user = Accounts(db).authenticate(details)
     open_session(user, db, request, response)
-    return account_view(Access(db, user))
+    return account_view(Access(db, user), db)
 
 
 @router.post("/auth/logout", status_code=204)
@@ -61,27 +65,27 @@ def logout(db: Db, request: Request, response: Response):
 
 
 @router.get("/me")
-def me(access: SignedIn) -> AccountView:
-    return account_view(access)
+def me(db: Db, access: SignedIn) -> AccountView:
+    return account_view(access, db)
 
 
 @router.patch("/me")
-def edit_profile(details: ProfileEdit, access: SignedIn) -> AccountView:
+def edit_profile(details: ProfileEdit, db: Db, access: SignedIn) -> AccountView:
     access.user.display_name = details.display_name
     access.user.bio = details.bio
-    return account_view(access)
+    return account_view(access, db)
 
 
 @router.put("/me/avatar")
 async def edit_avatar(request: Request, db: Db, access: SignedIn) -> AccountView:
     await ProfileImages(db).save(request, access.user, "avatar")
-    return account_view(access)
+    return account_view(access, db)
 
 
 @router.put("/me/banner")
 async def edit_banner(request: Request, db: Db, access: SignedIn) -> AccountView:
     await ProfileImages(db).save(request, access.user, "banner")
-    return account_view(access)
+    return account_view(access, db)
 
 
 @router.get("/users/{user_id}/avatar")
@@ -105,7 +109,7 @@ def remove_account(details: PasswordConfirmation, db: Db, access: SignedIn, requ
 @router.patch("/me/username")
 def edit_username(details: UsernameEdit, db: Db, access: SignedIn) -> AccountView:
     Accounts(db).change_username(access.user, details.username, details.current_password)
-    return account_view(access)
+    return account_view(access, db)
 
 
 @router.put("/me/password", status_code=204)
@@ -168,3 +172,27 @@ def follow(username: str, db: Db, access: SignedIn) -> ProfileView:
 @router.delete("/users/{username}/follow")
 def unfollow(username: str, db: Db, access: SignedIn) -> ProfileView:
     return Follows(db, access).set(username, False)
+
+
+@router.patch("/me/privacy")
+def edit_privacy(details: PrivacyEdit, db: Db, access: SignedIn) -> AccountView:
+    access.user.dm_privacy = details.dm_privacy
+    access.user.friend_request_privacy = details.friend_request_privacy
+    return account_view(access, db)
+
+
+@router.get("/me/friend-requests")
+def friend_requests(db: Db, access: SignedIn) -> list[UserView]:
+    return [UserView.from_user(user) for user in Friendships(db, access).incoming(access.user)]
+
+
+@router.put("/users/{username}/friend")
+def add_friend(username: str, db: Db, access: SignedIn) -> ProfileView:
+    Friendships(db, access).set(username, True)
+    return Follows(db, access).profile(username)
+
+
+@router.delete("/users/{username}/friend")
+def remove_friend(username: str, db: Db, access: SignedIn) -> ProfileView:
+    Friendships(db, access).set(username, False)
+    return Follows(db, access).profile(username)

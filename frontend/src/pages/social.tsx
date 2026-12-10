@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { messageOf, send } from '../api'
 import { Avatar, Badges, displayDate, Empty, Failure, Loading } from '../components/common'
+import { FriendButton, FriendRequests } from '../components/friends'
 import { Composer, PostsList, ReplyBranch } from '../components/posts'
 import { AvatarPicker, BannerPicker } from '../components/profile-image'
 import { SearchBox } from '../components/search'
@@ -152,27 +153,43 @@ export function Profile() {
                 {isSelf
                   ? <AvatarPicker user={user} onUploaded={() => profile.refresh()} />
                   : <Avatar user={user} size={72} />}
-                {isSelf && (
-                  <Link className="button secondary" to="/settings">
-                    <Pencil size={15} /> Edit
-                  </Link>
-                )}
-                {!isSelf && (account ? (
-                  <button
-                    type="button"
-                    className={user.is_following ? 'button secondary' : 'button primary'}
-                    disabled={followPending}
-                    title={user.is_following ? 'Unfollow @' + user.username : 'Follow @' + user.username}
-                    onClick={toggleFollow}
-                  >
-                    {user.is_following ? <UserCheck size={16} /> : <UserPlus size={16} />}
-                    {user.is_following ? 'Following' : 'Follow'}
-                  </button>
-                ) : (
-                  <Link className="button secondary" to="/login" state={{ from: path }}>
-                    <UserPlus size={16} /> Follow
-                  </Link>
-                ))}
+                <div className="profile-actions">
+                  {isSelf && (
+                    <Link className="button secondary" to="/settings">
+                      <Pencil size={15} /> Edit
+                    </Link>
+                  )}
+                  {!isSelf && account && (
+                    <>
+                      <button
+                        type="button"
+                        className={user.is_following ? 'button secondary' : 'button primary'}
+                        disabled={followPending}
+                        title={user.is_following ? 'Unfollow @' + user.username : 'Follow @' + user.username}
+                        onClick={toggleFollow}
+                      >
+                        {user.is_following ? <UserCheck size={16} /> : <UserPlus size={16} />}
+                        {user.is_following ? 'Following' : 'Follow'}
+                      </button>
+                      <FriendButton profile={user} onChange={(updated) => profile.update(() => updated)} />
+                      {user.can_message ? (
+                        <Link className="button secondary" to={'/messages/' + user.username}>
+                          <MessageCircle size={16} /> Message
+                        </Link>
+                      ) : (
+                        <button type="button" className="button secondary" disabled
+                          title="This member does not accept messages from you">
+                          <MessageCircle size={16} /> Message
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {!isSelf && !account && (
+                    <Link className="button secondary" to="/login" state={{ from: path }}>
+                      <UserPlus size={16} /> Follow
+                    </Link>
+                  )}
+                </div>
               </div>
               <h2>{user.display_name}</h2>
               <p className="muted">@{user.username}</p>
@@ -180,12 +197,14 @@ export function Profile() {
               <p className="profile-stats">
                 <span><strong>{user.followers}</strong> {user.followers === 1 ? 'Follower' : 'Followers'}</span>
                 <span><strong>{user.following}</strong> Following</span>
+                <span><strong>{user.friends}</strong> {user.friends === 1 ? 'Friend' : 'Friends'}</span>
               </p>
               <Failure error={followError} />
               <Badges user={user} />
               <p className="joined muted"><CalendarDays size={15} /> Joined {displayDate(user.created_at)}</p>
             </div>
           </div>
+          {isSelf && account && <FriendRequests onChange={profile.refresh} />}
           <nav className="profile-tabs" aria-label="Profile activity">
             {profileTabs.map(({ id, label, icon: Icon }) => (
               <button

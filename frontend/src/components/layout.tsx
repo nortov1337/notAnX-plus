@@ -1,4 +1,4 @@
-import { ChevronUp, House, LogIn, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound, Users } from 'lucide-react'
+import { ChevronUp, House, LogIn, LogOut, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound, Users } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import logo from '../assets/logo.png'
@@ -55,7 +55,14 @@ function AccountMenu({ account }: { account: Account }) {
         <ChevronUp className="account-chevron" size={17} />
       </button>
       <div className="account-popover" id={menuId} hidden={!open}>
-        <Link ref={firstLink} to={'/u/' + account.username} onClick={close}><UserRound size={18} />Profile</Link>
+        <Link ref={firstLink} to={'/u/' + account.username} onClick={close}>
+          <UserRound size={18} />Profile
+          {account.friend_requests > 0 && (
+            <span className="menu-badge" aria-label={account.friend_requests + ' friend requests'}>
+              {account.friend_requests}
+            </span>
+          )}
+        </Link>
         <Link to="/settings" onClick={close}><Settings size={18} />Settings</Link>
         <button type="button" onClick={() => { close(); void logout() }}><LogOut size={18} />Logout</button>
         {account.can_access_admin && (
@@ -104,6 +111,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {account && (
           <NavLink to="/following" title="Following" aria-label="Following">
             <Users size={21} /><span>Following</span>
+          </NavLink>
+        )}
+        {account && (
+          <NavLink to="/messages" title="Messages" aria-label="Messages">
+            <MessageCircle size={21} /><span>Messages</span>
           </NavLink>
         )}
       </nav>

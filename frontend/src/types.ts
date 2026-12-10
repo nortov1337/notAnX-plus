@@ -23,15 +23,46 @@ export interface User {
   roles: RoleBadge[]
 }
 
+export type PrivacyChoice = 'everyone' | 'friends_of_friends' | 'nobody'
+export type FriendState = 'none' | 'outgoing' | 'incoming' | 'friends'
+
 export interface Account extends User {
   permissions: Permission[]
   can_access_admin: boolean
+  dm_privacy: PrivacyChoice
+  friend_request_privacy: PrivacyChoice
+  friend_requests: number
 }
 
 export interface Profile extends User {
   followers: number
   following: number
   is_following: boolean
+  friends: number
+  friend_state: FriendState
+  can_send_friend_request: boolean
+  can_message: boolean
+}
+
+export interface Message {
+  id: number
+  text: string
+  created_at: string
+  mine: boolean
+}
+
+export interface Conversation {
+  user: User
+  messages: Message[]
+  can_send: boolean
+}
+
+export interface ConversationSummary {
+  user: User
+  last_message: string
+  last_message_at: string
+  last_from_me: boolean
+  unread: number
 }
 
 export interface LoginSession {

@@ -818,3 +818,106 @@ def test_audit_tracks_actual_changes_and_admin_filters_compose(clients):
     assert [item["id"] for item in data["items"]] == [second["id"]]
     following = owner.get("/api/admin/posts", params={**query, "before": data["next_cursor"]}).json()
     assert [item["id"] for item in following["items"]] == [first["id"]]
+
+
+def test_friends_requests_follow_privacy_rules(clients):
+    _, new_client = clients
+    alice, bob, carol, dave = new_client(), new_client(), new_client(), new_client()
+    register(alice, "alice")
+    bob_id = register(bob, "bob")["id"]
+    register(carol, "carol")
+    register(dave, "dave")
+    guest = new_client()
+
+    profile = bob.get("/api/users/alice").json()
+    assert profile["friend_state"] == "none"
+    assert profile["can_send_friend_request"] is True
+    assert profile["friends"] == 0
+    assert guest.get("/api/users/alice").json()["can_send_friend_request"] is False
+
+    assert bob.put("/api/users/alice/friend").json()["friend_state"] == "outgoing"
+    assert alice.get("/api/users/bob").json()["friend_state"] == "incoming"
+    assert [user["id"] for user in alice.get("/api/me/friend-requests").json()] == [bob_id]
+    assert alice.get("/api/me").json()["friend_requests"] == 1
+
+    assert alice.put("/api/users/bob/friend").json()["friend_state"] == "friends"
+    assert alice.get("/api/users/bob").json()["friends"] == 1
+    assert bob.get("/api/users/alice").json()["friend_state"] == "friends"
+    assert alice.get("/api/me/friend-requests").json() == []
+
+    assert bob.delete("/api/users/alice/friend").json()["friend_state"] == "none"
+    assert bob.get("/api/users/alice").json()["friends"] == 0
+
+    carol.put("/api/users/alice/friend")
+    alice.put("/api/users/carol/friend")
+    dave.put("/api/users/carol/friend")
+    carol.put("/api/users/dave/friend")
+
+    path = "/api/me/privacy"
+    assert alice.patch(path, json={"dm_privacy": "nobody", "friend_request_privacy": "nobody"}).status_code == 200
+    assert bob.get("/api/users/alice").json()["can_send_friend_request"] is False
+    assert bob.put("/api/users/alice/friend").status_code == 403
+
+    assert alice.patch(path, json={
+        "dm_privacy": "nobody", "friend_request_privacy": "friends_of_friends",
+    }).json()["friend_request_privacy"] == "friends_of_friends"
+    assert bob.put("/api/users/alice/friend").status_code == 403
+    assert dave.get("/api/users/alice").json()["can_send_friend_request"] is True
+    assert dave.put("/api/users/alice/friend").status_code == 200
+
+    assert alice.patch(path, json={"dm_privacy": "nobody", "friend_request_privacy": "everyone"}).status_code == 200
+    assert bob.put("/api/users/alice/friend").status_code == 200
+    assert alice.get("/api/me").json()["dm_privacy"] == "nobody"
+    assert guest.patch(path, json={"dm_privacy": "everyone", "friend_request_privacy": "everyone"}).status_code == 401
+    assert alice.get("/api/me").json()["friend_requests"] == 2
+
+
+def test_direct_messages_respect_privacy_and_unread_state(clients):
+    _, new_client = clients
+    alice, bob = new_client(), new_client()
+    register(alice, "alice")
+    register(bob, "bob")
+    guest = new_client()
+
+    assert guest.get("/api/messages").status_code == 401
+    assert guest.get("/api/messages/alice").status_code == 401
+    assert bob.get("/api/messages").json() == []
+    empty = bob.get("/api/messages/alice").json()
+    assert empty["user"]["username"] == "alice"
+    assert empty["messages"] == []
+    assert empty["can_send"] is True
+    assert bob.post("/api/messages/missing", json={"text": "Hi"}).status_code == 404
+    assert bob.post("/api/messages/bob", json={"text": "Hi"}).status_code == 422
+    assert bob.post("/api/messages/alice", json={"text": "   "}).status_code == 422
+
+    sent = bob.post("/api/messages/alice", json={"text": "Hi Alice"}).json()
+    assert [message["text"] for message in sent["messages"]] == ["Hi Alice"]
+    assert sent["messages"][0]["mine"] is True
+    assert bob.post("/api/messages/alice", json={"text": "How are you?"}).status_code == 201
+
+    summaries = alice.get("/api/messages").json()
+    assert len(summaries) == 1
+    assert summaries[0]["user"]["username"] == "bob"
+    assert summaries[0]["last_message"] == "How are you?"
+    assert summaries[0]["last_from_me"] is False
+    assert summaries[0]["unread"] == 2
+    thread = alice.get("/api/messages/bob").json()
+    assert [message["mine"] for message in thread["messages"]] == [False, False]
+    assert alice.post("/api/messages/bob/read").status_code == 204
+    assert alice.get("/api/messages").json()[0]["unread"] == 0
+    assert bob.get("/api/messages").json()[0]["unread"] == 0
+
+    privacy = {"dm_privacy": "nobody", "friend_request_privacy": "everyone"}
+    assert alice.patch("/api/me/privacy", json=privacy).status_code == 200
+    assert bob.get("/api/messages/alice").json()["can_send"] is False
+    assert bob.post("/api/messages/alice", json={"text": "Blocked"}).status_code == 403
+
+    privacy["dm_privacy"] = "friends_of_friends"
+    alice.patch("/api/me/privacy", json=privacy)
+    assert bob.post("/api/messages/alice", json={"text": "Not a friend"}).status_code == 403
+    bob.put("/api/users/alice/friend")
+    alice.put("/api/users/bob/friend")
+    assert bob.post("/api/messages/alice", json={"text": "Friends now"}).status_code == 201
+
+    assert alice.request("DELETE", "/api/me", json={"current_password": PASSWORD}).status_code == 204
+    assert bob.get("/api/messages").json() == []

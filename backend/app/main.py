@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import accounts_api, admin_api, posts_api
+from . import accounts_api, admin_api, messages_api, posts_api
 from .database import Database
 from .dependencies import READ_METHODS
 from .settings import Settings
@@ -60,6 +60,7 @@ def create_app(settings: Settings | None = None):
         return {"status": "ok"}
 
     api.include_router(accounts_api.router)
+    api.include_router(messages_api.router)
     api.include_router(posts_api.router)
     api.include_router(admin_api.router)
     app.include_router(api)

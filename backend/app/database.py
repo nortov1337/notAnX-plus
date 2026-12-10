@@ -53,6 +53,8 @@ class Database:
                 "banner": "BLOB",
                 "banner_type": "VARCHAR(32)",
                 "banner_updated": "DATETIME",
+                "dm_privacy": "VARCHAR(20) NOT NULL DEFAULT 'everyone'",
+                "friend_request_privacy": "VARCHAR(20) NOT NULL DEFAULT 'everyone'",
             }.items():
                 if name not in user_columns:
                     db.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))

@@ -1,4 +1,4 @@
-import { Database, LockKeyhole, Palette, UserRound } from 'lucide-react'
+import { Database, EyeOff, LockKeyhole, Palette, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
@@ -8,6 +8,7 @@ import { AvatarPicker, BannerPicker } from '../components/profile-image'
 import { useSession } from '../session'
 import type { Account } from '../types'
 import { AppearanceSettings, DataSettings } from './settings/preferences'
+import { PrivacySettings } from './settings/privacy'
 import { SecuritySettings } from './settings/security'
 
 function SettingsForm({ account }: { account: Account }) {
@@ -130,6 +131,7 @@ function UsernameForm({ account }: { account: Account }) {
 const sections = [
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'security', label: 'Security', icon: LockKeyhole },
+  { id: 'privacy', label: 'Privacy', icon: EyeOff },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'data', label: 'Your data', icon: Database },
 ] as const
@@ -175,6 +177,7 @@ export function SettingsPage() {
             </>
           )}
           {section === 'security' && <SecuritySettings username={account.username} />}
+          {section === 'privacy' && <PrivacySettings account={account} />}
           {section === 'appearance' && <AppearanceSettings />}
           {section === 'data' && <DataSettings account={account} />}
         </div>

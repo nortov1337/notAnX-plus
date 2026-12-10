@@ -48,9 +48,17 @@ On upgrade, an existing owner account keeps its login and receives the protected
 
 On upgrade, roles with **Moderate posts** receive **Review reports**. These permissions can then be configured independently through **Roles**.
 
+## Friends and messages
+
+Profiles have **Add friend** and **Message** buttons. Friend requests are accepted or declined from the requester's profile or from the **Friend requests** card on your own profile; the account menu shows how many requests are waiting. The profile stat line counts friends alongside followers and following.
+
+**Messages** in the sidebar lists conversations with unread counts and opens a private thread with any member. Messages are plain text up to 2000 characters; conversations are polled while open.
+
+**Settings → Privacy** controls who can message you and who can send you friend requests: **Everyone**, **Friends of friends** (your friends and people who share a friend with you), or **Nobody**. The rules are checked on the server, so a blocked sender cannot bypass them through the API.
+
 ## Sessions and account deletion
 
-In **Settings → Security**, members can sign out all devices, including the current one. In **Settings → Your data**, members can delete their account after confirming their password. Deletion removes their sessions, profile, posts, replies, likes, follows, reports, and links between their account and visitor IPs. Replies by other members move to the nearest surviving parent or the feed if there is no surviving parent. The existing administrative audit log and aggregate IP statistics are retained. The final Owner must grant the role to another account before deleting theirs.
+In **Settings → Security**, members can sign out all devices, including the current one. In **Settings → Your data**, members can delete their account after confirming their password. Deletion removes their sessions, profile, posts, replies, likes, follows, friend requests, friendships, conversations, messages, reports, and links between their account and visitor IPs. Replies by other members move to the nearest surviving parent or the feed if there is no surviving parent. The existing administrative audit log and aggregate IP statistics are retained. The final Owner must grant the role to another account before deleting theirs.
 
 Visitor statistics begin when this version starts recording traffic. When running behind a reverse proxy, set Uvicorn's `--forwarded-allow-ips` to the addresses of the trusted proxies. The public-facing proxy must overwrite client-supplied forwarding headers with the address it observes. **Info** uses the client address resolved by Uvicorn.
 

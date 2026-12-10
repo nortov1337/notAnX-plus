@@ -31,8 +31,11 @@ Permission = Literal[
     "publish", "reply", "like", "moderate_posts", "manage_members", "manage_roles",
     "view_analytics", "view_audit_log", "review_reports", "view_visitor_info",
 ]
+PrivacyChoice = Literal["everyone", "friends_of_friends", "nobody"]
+FriendState = Literal["none", "outgoing", "incoming", "friends"]
 Id = Annotated[int, Field(gt=0, le=2**63 - 1)]
 Password = Annotated[str, Field(min_length=1, max_length=128)]
+MessageText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 NewPassword = Annotated[str, Field(min_length=10, max_length=128)]
 SessionId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 
@@ -127,11 +130,23 @@ class ProfileView(UserView):
     followers: int
     following: int
     is_following: bool
+    friends: int
+    friend_state: FriendState
+    can_send_friend_request: bool
+    can_message: bool
 
 
 class AccountView(UserView):
     permissions: list[Permission]
     can_access_admin: bool
+    dm_privacy: PrivacyChoice
+    friend_request_privacy: PrivacyChoice
+    friend_requests: int
+
+
+class PrivacyEdit(BaseModel):
+    dm_privacy: PrivacyChoice
+    friend_request_privacy: PrivacyChoice
 
 
 class SessionView(BaseModel):
@@ -187,6 +202,27 @@ class PostSummary(BaseModel):
 
 class PostView(PostSummary):
     top_reply: PostSummary | None = None
+
+
+class MessageView(BaseModel):
+    id: int
+    text: str
+    created_at: datetime
+    mine: bool
+
+
+class ConversationSummary(BaseModel):
+    user: UserView
+    last_message: str
+    last_message_at: datetime
+    last_from_me: bool
+    unread: int
+
+
+class ConversationView(BaseModel):
+    user: UserView
+    messages: list[MessageView]
+    can_send: bool
 
 
 class Page[T](BaseModel):

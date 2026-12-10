@@ -102,6 +102,17 @@ svg { flex-shrink: 0; vertical-align: middle; }
 }
 .account-popover a:hover, .account-popover button:hover { background: var(--hover); }
 .account-popover :focus-visible { outline-offset: -2px; }
+.menu-badge {
+  margin-inline-start: auto;
+  min-width: 19px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-bright);
+  color: #131a23;
+  font-size: .72rem;
+  font-weight: 750;
+  text-align: center;
+}
 .account-popover .account-admin { margin-top: 5px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 .sidebar-collapsed .sidebar :is(.brand span, .navigation a span, .theme-toggle span, .user-copy, .account-chevron, .sign-in-link span) { display: none; }
 .sidebar-collapsed .sidebar :is(.sidebar-header, .navigation a, .theme-toggle, .account-trigger) { justify-content: center; }

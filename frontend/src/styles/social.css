@@ -91,6 +91,7 @@
   max-height: 9rem;
   padding-block: 8px;
   field-sizing: content;
+  resize: none;
 }
 .reply-composer .composer-actions { grid-column: 2; grid-row: 1; margin: 0; gap: 8px; }
 .reply-composer .failure { grid-column: 1 / -1; margin-block: 0; }
@@ -153,6 +154,21 @@
 .image-spinner { animation: spin .9s linear infinite; }
 .profile-content { position: relative; padding: 0 22px 18px; }
 .profile-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: -27px; margin-bottom: 8px; }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+.friend-control { display: grid; gap: 6px; justify-items: end; }
+.friend-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.friend-control .failure { margin: 0; font-size: .82rem; }
+.friend-requests {
+  display: grid;
+  gap: 10px;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.friend-requests h2 { font-size: 1.04rem; }
+.friend-request-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.friend-request-row .user-row { flex: 1 1 160px; padding: 0; }
+.friend-request-row .button { min-height: 34px; padding: 5px 11px; }
+.friend-request-row .icon-button { min-width: 34px; min-height: 34px; }
 .profile-top .avatar { border: 4px solid var(--main); font-size: 1.55rem; }
 .profile-content h2 { font-size: 1.48rem; overflow-wrap: anywhere; }
 .profile-content .badges { margin-top: 10px; }

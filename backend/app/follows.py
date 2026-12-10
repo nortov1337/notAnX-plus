@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .auth import Accounts
+from .friends import Friendships
 from .models import Follow, User
 from .permissions import Access
 from .schemas import ProfileView, UserView
@@ -26,11 +27,20 @@ class Follows:
 
     def _view(self, user: User):
         followers, following, is_following = self._counts(user)
+        friends = Friendships(self.db)
+        viewer = self.access.user
+        state = friends.state(viewer, user)
         return ProfileView(
             **UserView.from_user(user).model_dump(),
             followers=followers,
             following=following,
             is_following=is_following,
+            friends=friends.count(user.id),
+            friend_state=state,
+            can_send_friend_request=(
+                state == "none" and friends.permits(viewer, user, user.friend_request_privacy)
+            ),
+            can_message=friends.can_message(viewer, user),
         )
 
     def profile(self, username: str):

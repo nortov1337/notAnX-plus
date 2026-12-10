@@ -12,12 +12,14 @@ import { OverviewPage } from './pages/admin/overview'
 import { ReportsPage } from './pages/admin/reports'
 import { RolesPage } from './pages/admin/roles'
 import { AuthPage } from './pages/auth'
+import { Messages } from './pages/messages'
 import { SettingsPage } from './pages/settings'
 import { Feed, Profile, Thread } from './pages/social'
 import { initializeTheme } from './preferences'
 import { SessionProvider } from './session'
 import './styles/base.css'
 import './styles/social.css'
+import './styles/messages.css'
 import './styles/admin.css'
 import './styles/settings.css'
 
@@ -30,6 +32,8 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<Layout />}>
           <Route index element={<Feed />} />
           <Route path="following" element={<Feed following />} />
+          <Route path="messages" element={<Messages />} />
+          <Route path="messages/:username" element={<Messages />} />
           <Route path="posts/:id" element={<Thread />} />
           <Route path="u/:username" element={<Profile />} />
           <Route path="settings" element={<SettingsPage />} />
