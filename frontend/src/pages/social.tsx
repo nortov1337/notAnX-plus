@@ -1,27 +1,58 @@
-import { AudioLines, CalendarDays, Heart, MessageCircle, Pencil } from 'lucide-react'
+import { AudioLines, CalendarDays, Heart, LogIn, MessageCircle, Pencil, UserCheck, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { messageOf, send } from '../api'
 import { Avatar, Badges, displayDate, Empty, Failure, Loading } from '../components/common'
 import { Composer, PostsList, ReplyBranch } from '../components/posts'
 import { AvatarPicker, BannerPicker } from '../components/profile-image'
 import { SearchBox } from '../components/search'
 import { usePage, useResource } from '../resources'
 import { useSession } from '../session'
-import type { Post, User } from '../types'
+import type { Post, Profile as ProfileData } from '../types'
 
-export function Feed() {
-  const posts = usePage<Post>('/posts')
+export function Feed({ following = false }: { following?: boolean }) {
+  const { account, loading } = useSession()
+  if (loading) return <Loading />
+  if (following && !account) return <FollowingGuest />
+  return <Timeline following={following} />
+}
+
+function FeedHeader({ title }: { title: string }) {
+  return (
+    <header className="page-header header-inline feed-header">
+      <h1>{title}</h1>
+      <div className="feed-search">
+        <SearchBox />
+      </div>
+    </header>
+  )
+}
+
+function FollowingGuest() {
+  return (
+    <>
+      <FeedHeader title="Following" />
+      <Empty icon={<Users size={27} />} title="Sign in to follow people">
+        <Link className="button secondary" to="/login" state={{ from: '/following' }}>
+          <LogIn size={17} /> Sign in
+        </Link>
+      </Empty>
+    </>
+  )
+}
+
+function Timeline({ following }: { following: boolean }) {
+  const posts = usePage<Post>(following ? '/posts?feed=following' : '/posts')
 
   return (
     <>
-      <header className="page-header header-inline feed-header">
-        <h1>Feed</h1>
-        <div className="feed-search">
-          <SearchBox />
-        </div>
-      </header>
-      <Composer onPost={posts.refresh} />
-      <PostsList posts={posts} empty={<Empty icon={<AudioLines size={27} />} title="The feed is quiet">New posts will appear here.</Empty>} />
+      <FeedHeader title={following ? 'Following' : 'Feed'} />
+      {!following && <Composer onPost={posts.refresh} />}
+      <PostsList posts={posts} empty={following
+        ? <Empty icon={<Users size={27} />} title="Your following feed is empty">
+            Follow people to see their posts here.
+          </Empty>
+        : <Empty icon={<AudioLines size={27} />} title="The feed is quiet">New posts will appear here.</Empty>} />
     </>
   )
 }
@@ -73,17 +104,34 @@ type ProfileTab = typeof profileTabs[number]['id']
 export function Profile() {
   const { username } = useParams()
   const path = '/users/' + encodeURIComponent(username ?? '')
-  const profile = useResource<User>(path)
+  const profile = useResource<ProfileData>(path)
   const { account } = useSession()
   const user = profile.data
   const isSelf = account?.id === user?.id
   const [tab, setTab] = useState<ProfileTab>('posts')
+  const [followPending, setFollowPending] = useState(false)
+  const [followError, setFollowError] = useState('')
   const pages = {
     posts: usePage<Post>(path + '/posts', !!user && tab === 'posts'),
     replies: usePage<Post>(path + '/replies', !!user && tab === 'replies'),
     likes: usePage<Post>(path + '/likes', !!user && tab === 'likes'),
   }
   const active = profileTabs.find((item) => item.id === tab) ?? profileTabs[0]
+
+  async function toggleFollow() {
+    if (!user || followPending) return
+    setFollowPending(true)
+    setFollowError('')
+    try {
+      const updated = await send<ProfileData>(path + '/follow', user.is_following ? 'DELETE' : 'PUT')
+      profile.update(() => updated)
+    } catch (failure) {
+      setFollowError(messageOf(failure))
+    } finally {
+      setFollowPending(false)
+    }
+  }
+
   return (
     <>
       <header className="page-header header-inline">
@@ -109,10 +157,31 @@ export function Profile() {
                     <Pencil size={15} /> Edit
                   </Link>
                 )}
+                {!isSelf && (account ? (
+                  <button
+                    type="button"
+                    className={user.is_following ? 'button secondary' : 'button primary'}
+                    disabled={followPending}
+                    title={user.is_following ? 'Unfollow @' + user.username : 'Follow @' + user.username}
+                    onClick={toggleFollow}
+                  >
+                    {user.is_following ? <UserCheck size={16} /> : <UserPlus size={16} />}
+                    {user.is_following ? 'Following' : 'Follow'}
+                  </button>
+                ) : (
+                  <Link className="button secondary" to="/login" state={{ from: path }}>
+                    <UserPlus size={16} /> Follow
+                  </Link>
+                ))}
               </div>
               <h2>{user.display_name}</h2>
               <p className="muted">@{user.username}</p>
               {user.bio && <p className="profile-bio">{user.bio}</p>}
+              <p className="profile-stats">
+                <span><strong>{user.followers}</strong> {user.followers === 1 ? 'Follower' : 'Followers'}</span>
+                <span><strong>{user.following}</strong> Following</span>
+              </p>
+              <Failure error={followError} />
               <Badges user={user} />
               <p className="joined muted"><CalendarDays size={15} /> Joined {displayDate(user.created_at)}</p>
             </div>

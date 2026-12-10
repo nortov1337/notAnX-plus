@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, aliased, selectinload
 
 from .admin_schemas import PostKind
 from .audit import record_admin_event
-from .models import Like, Post, PostReport, ReplyAttachment, User, utcnow
+from .models import Follow, Like, Post, PostReport, ReplyAttachment, User, utcnow
 from .permissions import Access
 from .schemas import AttachmentView, Page, PostCreate, PostSummary, PostView, UserView
 
@@ -91,6 +91,7 @@ class Posts:
     def page(
         self, before: int | None, limit: int, *, parent_id=None, author_id=None, moderation=False,
         search="", kind: PostKind = "all", author="", liked_by: int | None = None,
+        following_id: int | None = None,
     ):
         statement = self._rows()
         if liked_by is not None:
@@ -100,6 +101,10 @@ class Posts:
         elif not moderation:
             statement = statement.where(
                 Post.parent_id.is_not(None) if kind == "replies" else Post.parent_id == parent_id
+            )
+        if following_id is not None:
+            statement = statement.where(
+                Post.author_id.in_(select(Follow.followed_id).where(Follow.follower_id == following_id))
             )
         if kind == "posts":
             statement = statement.where(Post.parent_id.is_(None))

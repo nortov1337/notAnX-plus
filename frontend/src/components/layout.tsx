@@ -1,4 +1,4 @@
-import { ChevronUp, House, LogIn, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound } from 'lucide-react'
+import { ChevronUp, House, LogIn, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings, Shield, Sun, UserRound, Users } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import logo from '../assets/logo.png'
@@ -101,6 +101,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       <ThemeToggle />
       <nav className="navigation" aria-label="Main navigation">
         <NavLink to="/" end title="Feed" aria-label="Feed"><House size={21} /><span>Feed</span></NavLink>
+        {account && (
+          <NavLink to="/following" title="Following" aria-label="Following">
+            <Users size={21} /><span>Following</span>
+          </NavLink>
+        )}
       </nav>
       <div className="sidebar-account">
         {account && <AccountMenu key={pathname + ':' + account.id} account={account} />}

@@ -28,6 +28,12 @@ export interface Account extends User {
   can_access_admin: boolean
 }
 
+export interface Profile extends User {
+  followers: number
+  following: number
+  is_following: boolean
+}
+
 export interface LoginSession {
   id: string
   user_agent: string | null

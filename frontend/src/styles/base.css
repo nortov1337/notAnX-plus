@@ -258,6 +258,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   .sidebar .brand { display: none; }
   .sidebar-header { order: 2; margin: 0; }
   .navigation { order: 1; margin-inline-start: auto; }
+  .navigation a span { display: none; }
   .navigation a, .theme-toggle { gap: 7px; padding: 9px; font-size: .86rem; }
   .sidebar > .theme-toggle { width: auto; margin: 0; order: 3; }
   .sidebar-account { margin: 0; min-width: 0; }

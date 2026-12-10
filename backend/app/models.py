@@ -99,6 +99,14 @@ class VisitorAccount(Base):
     sign_ins: Mapped[int]
 
 
+class Follow(Base):
+    __tablename__ = "follows"
+    __table_args__ = (Index("follows_by_followed", "followed_id"),)
+
+    follower_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    followed_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
 class Post(Base):
     __tablename__ = "posts"
     __table_args__ = (

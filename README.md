@@ -1,6 +1,6 @@
 # notAnX+
 
-notAnX+ is a Twitter-style social platform for sharing short posts and joining conversations. Catch up on the latest posts in the timeline, search for a topic, and jump into a thread with a reply or a like.
+notAnX+ is a Twitter-style social platform for sharing short posts and joining conversations. Catch up on the latest posts in the timeline, follow other members, and switch the feed to posts from people you follow. Search for a topic, and jump into a thread with a reply or a like.
 
 Members have public profiles, and community admins can manage roles, permissions, and reports. Built with React, TypeScript, and FastAPI, with SQLite for storage.
 
@@ -50,7 +50,7 @@ On upgrade, roles with **Moderate posts** receive **Review reports**. These perm
 
 ## Sessions and account deletion
 
-In **Settings → Security**, members can sign out all devices, including the current one. In **Settings → Your data**, members can delete their account after confirming their password. Deletion removes their sessions, profile, posts, replies, likes, reports, and links between their account and visitor IPs. Replies by other members move to the nearest surviving parent or the feed if there is no surviving parent. The existing administrative audit log and aggregate IP statistics are retained. The final Owner must grant the role to another account before deleting theirs.
+In **Settings → Security**, members can sign out all devices, including the current one. In **Settings → Your data**, members can delete their account after confirming their password. Deletion removes their sessions, profile, posts, replies, likes, follows, reports, and links between their account and visitor IPs. Replies by other members move to the nearest surviving parent or the feed if there is no surviving parent. The existing administrative audit log and aggregate IP statistics are retained. The final Owner must grant the role to another account before deleting theirs.
 
 Visitor statistics begin when this version starts recording traffic. When running behind a reverse proxy, set Uvicorn's `--forwarded-allow-ips` to the addresses of the trusted proxies. The public-facing proxy must overwrite client-supplied forwarding headers with the address it observes. **Info** uses the client address resolved by Uvicorn.
 

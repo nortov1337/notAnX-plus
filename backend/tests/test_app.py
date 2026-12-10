@@ -388,6 +388,42 @@ def test_public_feed_thread_profile_and_session(clients):
     assert reader.get("/api/me").status_code == 401
 
 
+def test_following_feed_shows_only_followed_authors(clients):
+    _, new_client = clients
+    reader = new_client()
+    register(reader, "reader")
+    writer = new_client()
+    register(writer, "writer")
+    stranger = new_client()
+    register(stranger, "stranger")
+
+    followed_post = create_post(writer, "Followed post")
+    create_post(stranger, "Stranger post")
+    create_post(reader, "Own post")
+
+    guest = new_client()
+    assert guest.get("/api/posts", params={"feed": "following"}).status_code == 401
+    assert guest.get("/api/users/writer").json()["is_following"] is False
+
+    follow_path = "/api/users/writer/follow"
+    profile = reader.get("/api/users/writer").json()
+    assert profile["followers"] == 0
+    assert profile["is_following"] is False
+    assert reader.put(follow_path).json()["is_following"] is True
+    assert reader.put(follow_path).json()["followers"] == 1
+    assert reader.get("/api/users/reader").json()["following"] == 1
+    assert writer.get("/api/users/writer").json()["followers"] == 1
+    assert reader.put("/api/users/reader/follow").status_code == 422
+    assert reader.put("/api/users/missing/follow").status_code == 404
+
+    feed = reader.get("/api/posts", params={"feed": "following"}).json()["items"]
+    assert [post["id"] for post in feed] == [followed_post["id"]]
+
+    assert reader.delete(follow_path).json()["followers"] == 0
+    assert reader.get("/api/posts", params={"feed": "following"}).json()["items"] == []
+    assert len(reader.get("/api/posts").json()["items"]) == 3
+
+
 def test_top_reply_prefers_likes_then_age_and_skips_deleted_replies(clients):
     owner, new_client = clients
     reader = new_client()

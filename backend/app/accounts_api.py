@@ -1,16 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from .account_deletion import delete_account
 from .auth import COOKIE, Accounts
-from .dependencies import Db, SignedIn
+from .dependencies import Db, SignedIn, Viewer
+from .follows import Follows
 from .models import User
 from .permissions import ADMIN_PERMISSIONS, Access
 from .profile_images import ProfileImages
 from .schemas import (
-    AccountExport, AccountView, Id, Page, PasswordConfirmation, PasswordEdit, ProfileEdit, SessionId, SessionView,
-    SignIn, SignUp, UsernameEdit, UserView,
+    AccountExport, AccountView, Id, Page, PasswordConfirmation, PasswordEdit, ProfileEdit, ProfileView, SessionId,
+    SessionView, SignIn, SignUp, UsernameEdit, UserView,
 )
 
 
@@ -155,8 +156,15 @@ def list_users(
 
 
 @router.get("/users/{username}")
-def profile(username: str, db: Db) -> UserView:
-    user = Accounts(db).public_profile(username)
-    if user is None:
-        raise HTTPException(404, "User not found.")
-    return UserView.from_user(user)
+def profile(username: str, db: Db, access: Viewer) -> ProfileView:
+    return Follows(db, access).profile(username)
+
+
+@router.put("/users/{username}/follow")
+def follow(username: str, db: Db, access: SignedIn) -> ProfileView:
+    return Follows(db, access).set(username, True)
+
+
+@router.delete("/users/{username}/follow")
+def unfollow(username: str, db: Db, access: SignedIn) -> ProfileView:
+    return Follows(db, access).set(username, False)

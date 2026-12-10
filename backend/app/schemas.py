@@ -123,6 +123,12 @@ class UserView(BaseModel):
         )
 
 
+class ProfileView(UserView):
+    followers: int
+    following: int
+    is_following: bool
+
+
 class AccountView(UserView):
     permissions: list[Permission]
     can_access_admin: bool

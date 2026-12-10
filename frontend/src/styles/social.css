@@ -102,6 +102,8 @@
 .profile-tabs button { border: 0; background: transparent; border-radius: 8px; padding: 8px 11px; color: var(--muted); font-size: .92rem; display: flex; align-items: center; gap: 7px; }
 .profile-tabs button:is(:hover, .active) { background: var(--hover); color: var(--accent); }
 .profile-tabs button.active { font-weight: 650; }
+.profile-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--muted); font-size: .9rem; }
+.profile-stats strong { color: var(--text); font-weight: 650; }
 .profile-cover {
   position: relative;
   height: 124px;

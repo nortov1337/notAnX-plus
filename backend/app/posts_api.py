@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -19,14 +19,20 @@ Limit = Annotated[int, Query(ge=1, le=50)]
 
 
 @router.get("/posts")
-def feed(
+def timeline(
     db: Db,
     access: Viewer,
     before: Id | None = None,
     limit: Limit = 20,
     q: Annotated[str, Query(max_length=280)] = "",
+    feed: Literal["all", "following"] = "all",
 ) -> Page[PostView]:
-    return Posts(db, access).page(before, limit, search=q.strip().casefold())
+    if feed == "following" and access.user is None:
+        raise HTTPException(401, "Sign in to see posts from people you follow.")
+    return Posts(db, access).page(
+        before, limit, search=q.strip().casefold(),
+        following_id=access.user.id if feed == "following" else None,
+    )
 
 
 def profile_user(username: str, db: Db) -> User:

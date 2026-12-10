@@ -29,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Feed />} />
+          <Route path="following" element={<Feed following />} />
           <Route path="posts/:id" element={<Thread />} />
           <Route path="u/:username" element={<Profile />} />
           <Route path="settings" element={<SettingsPage />} />
