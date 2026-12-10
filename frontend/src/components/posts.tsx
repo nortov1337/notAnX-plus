@@ -279,6 +279,7 @@ export function ReplyBranch({ post, onChange, onDelete, onDiscussionChange, root
   const count = post.replies
   const path = '/posts/' + post.id
   const showReplies = expanded && count > 0
+  const hasReplies = showReplies || post.top_reply !== null
   const replies = usePage<Post>(path + '/replies', showReplies)
 
   async function refreshDiscussion() {
@@ -293,12 +294,13 @@ export function ReplyBranch({ post, onChange, onDelete, onDiscussionChange, root
   }
 
   return (
-    <div className={'reply-branch' + (root ? ' discussion' : threaded ? '' : ' feed-discussion')}>
+    <div className={'reply-branch' + (root ? ' discussion' : threaded ? '' : ' feed-discussion') + (hasReplies ? ' has-replies' : '')}>
       <PostCard
         post={post}
         onChange={onChange}
         onDelete={onDelete}
         avatarSize={threaded && !root ? 32 : undefined}
+        showParent={!threaded}
         replyActions={threaded || root ? <>
           {acceptsReplies && !account && (
             <Link className="post-action reply-action" to="/login" state={{ from: location.pathname }}>
@@ -312,7 +314,13 @@ export function ReplyBranch({ post, onChange, onDelete, onDiscussionChange, root
               {count} {count === 1 ? 'reply' : 'replies'}
             </button>
           )}
-        </> : undefined}
+        </> : count > 0 ? (
+          <button type="button" className="post-action" aria-expanded={expanded}
+            aria-label={(expanded ? 'Hide replies. ' : 'Show replies. ') + count}
+            onClick={() => setExpanded(!expanded)}>
+            <MessageCircle size={18} aria-hidden="true" /><span>{count}</span>
+          </button>
+        ) : undefined}
         replyComposer={canReply && <Composer parentId={post.id} onPost={(reply) => {
           if (showReplies) {
             replies.update((page) => page.items.some((item) => item.id === reply.id)

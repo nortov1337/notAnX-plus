@@ -45,22 +45,30 @@
 .reply-branch > .post { border-bottom: 0; }
 .feed-discussion { border-bottom: 1px solid var(--line); }
 .reply-action { color: var(--accent); }
-.reply-children {
-  --reply-indent: clamp(14px, 2vw, 24px);
-  --reply-rail: color-mix(in srgb, var(--muted) 48%, var(--line));
-  margin-inline-start: var(--reply-indent);
-  border-inline-start: 1px solid var(--reply-rail);
-}
-.discussion > .reply-children, .feed-discussion > .reply-children { margin-inline-start: clamp(24px, 4vw, 43px); }
+.reply-children { margin-inline-start: 28px; }
+.discussion > .reply-children, .feed-discussion > .reply-children { margin-inline-start: 43px; }
 .reply-preview > .post { border-bottom: 0; }
-.reply-children > .reply-branch { position: relative; }
-.reply-children > .reply-branch::before {
+.reply-branch.has-replies {
+  --reply-rail: color-mix(in srgb, var(--muted) 36%, transparent);
+  --reply-line-x: 43px;
+  --reply-line-top: 62px;
+  position: relative;
+}
+.reply-branch.has-replies::after {
   content: '';
   position: absolute;
-  inset-inline-start: 0;
-  top: 28px;
-  width: 10px;
-  border-block-start: 1px solid var(--reply-rail);
+  inset-inline-start: var(--reply-line-x);
+  top: var(--reply-line-top);
+  bottom: 0;
+  width: 16px;
+  border-inline-start: 1px solid var(--reply-rail);
+  border-block-end: 1px solid var(--reply-rail);
+  border-end-start-radius: 16px;
+  pointer-events: none;
+}
+.reply-children .reply-branch.has-replies {
+  --reply-line-x: 28px;
+  --reply-line-top: 49px;
 }
 .reply-children .post { gap: 9px; padding: 12px 12px 4px; }
 .reply-children .post-actions { column-gap: 6px; }
@@ -109,6 +117,8 @@
 @media (max-width: 720px) {
   .guest-composer, .composer, .post, .profile-content { padding-inline: 15px; }
   .post-date { margin-left: 0; }
+  .discussion.has-replies, .feed-discussion.has-replies { --reply-line-x: 36px; }
+  .discussion > .reply-children, .feed-discussion > .reply-children { margin-inline-start: 36px; }
   .reply-composer.composer { order: 1; flex-basis: 100%; }
   .reply-children .post-actions { column-gap: 4px; }
   .reply-children .post-action { min-width: 32px; padding-inline: 4px; }
