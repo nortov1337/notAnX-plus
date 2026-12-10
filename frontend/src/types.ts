@@ -16,6 +16,8 @@ export interface User {
   username: string
   display_name: string
   bio: string
+  avatar_url: string | null
+  banner_url: string | null
   is_owner: boolean
   created_at: string
   roles: RoleBadge[]

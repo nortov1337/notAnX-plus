@@ -454,6 +454,40 @@ def test_reply_accepts_up_to_two_attachments(clients):
     assert guest.get(download).status_code == 404
 
 
+def test_profile_images_can_be_uploaded_and_served(clients):
+    owner, new_client = clients
+    reader = new_client()
+    account = register(reader, "reader")
+    guest = new_client()
+    assert account["avatar_url"] is None
+    assert account["banner_url"] is None
+    assert guest.put("/api/me/avatar", content=b"nope", headers={"Content-Type": "image/png"}).status_code == 401
+    assert reader.put("/api/me/avatar", content=b"nope", headers={"Content-Type": "image/png"}).status_code == 415
+    oversized = b"\x89PNG\r\n\x1a\n" + b"x" * (2 * 1024 * 1024)
+    assert reader.put("/api/me/avatar", content=oversized, headers={"Content-Type": "image/png"}).status_code == 413
+
+    avatar = b"\x89PNG\r\n\x1a\navatar"
+    response = reader.put("/api/me/avatar", content=avatar, headers={"Content-Type": "image/png"})
+    assert response.status_code == 200
+    account = response.json()
+    avatar_url = account["avatar_url"]
+    assert avatar_url.startswith(f"/api/users/{account['id']}/avatar?v=")
+    image = guest.get(avatar_url)
+    assert image.content == avatar
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["cache-control"] == "public, max-age=86400"
+
+    banner = b"\xff\xd8\xffbanner"
+    banner_url = reader.put(
+        "/api/me/banner", content=banner, headers={"Content-Type": "image/jpeg"}
+    ).json()["banner_url"]
+    assert guest.get(banner_url).content == banner
+    assert guest.get(f"/api/users/{account['id']}/banner").headers["content-type"] == "image/jpeg"
+    profile = guest.get("/api/users/reader").json()
+    assert profile["avatar_url"] == avatar_url
+    assert profile["banner_url"] == banner_url
+
+
 def test_replies_can_nest_five_levels(clients):
     owner, new_client = clients
     reader = new_client()

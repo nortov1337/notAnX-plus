@@ -7,6 +7,7 @@ from .auth import COOKIE, Accounts
 from .dependencies import Db, SignedIn
 from .models import User
 from .permissions import ADMIN_PERMISSIONS, Access
+from .profile_images import ProfileImages
 from .schemas import (
     AccountExport, AccountView, Id, Page, PasswordConfirmation, PasswordEdit, ProfileEdit, SessionId, SessionView,
     SignIn, SignUp, UsernameEdit, UserView,
@@ -68,6 +69,30 @@ def edit_profile(details: ProfileEdit, access: SignedIn) -> AccountView:
     access.user.display_name = details.display_name
     access.user.bio = details.bio
     return account_view(access)
+
+
+@router.put("/me/avatar")
+async def edit_avatar(request: Request, db: Db, access: SignedIn) -> AccountView:
+    await ProfileImages(db).save(request, access.user, "avatar")
+    return account_view(access)
+
+
+@router.put("/me/banner")
+async def edit_banner(request: Request, db: Db, access: SignedIn) -> AccountView:
+    await ProfileImages(db).save(request, access.user, "banner")
+    return account_view(access)
+
+
+@router.get("/users/{user_id}/avatar")
+def avatar(user_id: Id, db: Db) -> Response:
+    content, media_type = ProfileImages(db).read(user_id, "avatar")
+    return Response(content, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/users/{user_id}/banner")
+def banner(user_id: Id, db: Db) -> Response:
+    content, media_type = ProfileImages(db).read(user_id, "banner")
+    return Response(content, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.delete("/me", status_code=204)

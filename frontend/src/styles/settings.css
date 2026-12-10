@@ -41,6 +41,9 @@
 .settings-form { max-width: 520px; }
 .settings-profile { display: flex; align-items: center; gap: 12px; }
 .settings-profile a { justify-self: start; max-width: 100%; overflow-wrap: anywhere; }
+.settings-banner { height: 118px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.settings-banner .failure { inset-block-start: 10px; inset-inline-start: 10px; }
+.settings-banner .banner-picker-button { inset-block-end: 10px; inset-inline-end: 10px; }
 .fields .settings-checkbox { display: flex; align-items: center; gap: 8px; }
 
 .settings-session-list { display: grid; margin: 0; padding: 0; list-style: none; }

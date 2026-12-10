@@ -45,6 +45,17 @@ class Database:
             session_columns = inspect(db.connection()).get_columns("login_sessions")
             if all(column["name"] != "user_agent" for column in session_columns):
                 db.execute(text("ALTER TABLE login_sessions ADD COLUMN user_agent VARCHAR(512)"))
+            user_columns = {column["name"] for column in inspect(db.connection()).get_columns("users")}
+            for name, ddl in {
+                "avatar": "BLOB",
+                "avatar_type": "VARCHAR(32)",
+                "avatar_updated": "DATETIME",
+                "banner": "BLOB",
+                "banner_type": "VARCHAR(32)",
+                "banner_updated": "DATETIME",
+            }.items():
+                if name not in user_columns:
+                    db.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
             self._initialize_owner_role(db)
             if db.scalar(text("PRAGMA user_version")) == 0:
                 # Existing moderators already had access to the report queue.

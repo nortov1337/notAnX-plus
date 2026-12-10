@@ -14,6 +14,13 @@ def username_lower(value: str):
     return value.lower()
 
 
+def profile_image_url(user_id: int, kind: str, updated: datetime | None):
+    if updated is None:
+        return None
+    version = int(updated.replace(tzinfo=UTC).timestamp() * 1000)
+    return f"/api/users/{user_id}/{kind}?v={version}"
+
+
 Username = Annotated[
     str,
     StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_]{3,24}$"),
@@ -95,6 +102,8 @@ class UserView(BaseModel):
     username: str
     display_name: str
     bio: str
+    avatar_url: str | None
+    banner_url: str | None
     is_owner: bool
     created_at: datetime
     roles: list[RoleBadge]
@@ -106,6 +115,8 @@ class UserView(BaseModel):
             username=user.username,
             display_name=user.display_name,
             bio=user.bio,
+            avatar_url=profile_image_url(user.id, "avatar", user.avatar_updated),
+            banner_url=profile_image_url(user.id, "banner", user.banner_updated),
             is_owner=user.is_owner,
             created_at=user.created_at.replace(tzinfo=UTC),
             roles=sorted(user.roles, key=lambda role: role.position, reverse=True),

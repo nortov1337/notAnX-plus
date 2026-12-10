@@ -30,6 +30,12 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(48))
     bio: Mapped[str] = mapped_column(String(160), default="")
     password_hash: Mapped[str]
+    avatar: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    avatar_type: Mapped[str | None] = mapped_column(String(32))
+    avatar_updated: Mapped[datetime | None]
+    banner: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    banner_type: Mapped[str | None] = mapped_column(String(32))
+    banner_updated: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, lazy="selectin")
 

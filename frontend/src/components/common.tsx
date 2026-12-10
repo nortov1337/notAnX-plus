@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { User } from '../types'
 
-export function Avatar({ user, size = 42 }: { user: Pick<User, 'id' | 'display_name'>; size?: number }) {
+export function Avatar({ user, size = 42 }: { user: Pick<User, 'id' | 'display_name' | 'avatar_url'>; size?: number }) {
   const initials = user.display_name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('')
   return (
     <span aria-hidden="true" className={'avatar avatar-' + (user.id % 6)} style={{ width: size, height: size }}>
-      {initials.toLocaleUpperCase('en')}
+      {user.avatar_url
+        ? <img src={user.avatar_url} alt="" />
+        : initials.toLocaleUpperCase('en')}
     </span>
   )
 }

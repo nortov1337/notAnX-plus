@@ -43,7 +43,7 @@ def create_app(settings: Settings | None = None):
             return JSONResponse({"detail": "Cross-origin request rejected."}, status_code=403)
         response = await call_next(request)
         await run_in_threadpool(record_visit, request, response.status_code)
-        if request.url.path.startswith("/api/"):
+        if request.url.path.startswith("/api/") and response.headers.get("cache-control") is None:
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response

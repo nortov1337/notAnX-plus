@@ -155,6 +155,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .avatar-3 { background: #2f6258; }
 .avatar-4 { background: #754833; }
 .avatar-5 { background: #505d45; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .user-row { display: flex; align-items: center; gap: 10px; min-width: 0; border-radius: 9px; padding: 6px 8px; }
 .user-row:hover { background: var(--hover); }
 .user-copy { display: grid; min-width: 0; }

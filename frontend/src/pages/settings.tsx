@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { messageOf, send } from '../api'
-import { Avatar, Failure, Loading } from '../components/common'
+import { Failure, Loading } from '../components/common'
+import { AvatarPicker, BannerPicker } from '../components/profile-image'
 import { useSession } from '../session'
 import type { Account } from '../types'
 import { AppearanceSettings, DataSettings } from './settings/preferences'
@@ -156,9 +157,13 @@ export function SettingsPage() {
           {section === 'profile' && (
             <>
               <section className="settings-card" aria-labelledby="profile-heading">
-                <h2 id="profile-heading">Public profile</h2>
+                <div>
+                  <h2 id="profile-heading">Public profile</h2>
+                  <p>Click your avatar to upload a new one. The banner is shown at the top of your profile.</p>
+                </div>
+                <BannerPicker user={account} className="profile-cover settings-banner" />
                 <div className="settings-profile">
-                  <Avatar user={account} size={48} />
+                  <AvatarPicker user={account} size={52} />
                   <div className="user-copy">
                     <strong>{account.display_name}</strong>
                     <Link className="text-button" to={'/u/' + account.username}>@{account.username}</Link>

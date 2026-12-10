@@ -2,6 +2,7 @@ import { AudioLines, CalendarDays, Pencil, Search } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Avatar, Badges, displayDate, Empty, Failure, Loading, SearchForm } from '../components/common'
 import { Composer, PostsList, ReplyBranch } from '../components/posts'
+import { AvatarPicker, BannerPicker } from '../components/profile-image'
 import { usePage, useResource } from '../resources'
 import { useSession } from '../session'
 import type { Post, User } from '../types'
@@ -70,6 +71,7 @@ export function Profile() {
   const posts = usePage<Post>(path + '/posts')
   const { account } = useSession()
   const user = profile.data
+  const isSelf = account?.id === user?.id
   return (
     <>
       <header className="page-header header-inline">
@@ -81,11 +83,16 @@ export function Profile() {
       {user && (
         <>
           <div className="profile-card">
-            <div className="profile-cover" />
+            {isSelf
+              ? <BannerPicker user={user} onUploaded={() => profile.refresh()} />
+              : <div className={user.banner_url ? 'profile-cover has-image' : 'profile-cover'}
+                style={user.banner_url ? { backgroundImage: `url("${user.banner_url}")` } : undefined} />}
             <div className="profile-content">
               <div className="profile-top">
-                <Avatar user={user} size={72} />
-                {account?.id === user.id && (
+                {isSelf
+                  ? <AvatarPicker user={user} onUploaded={() => profile.refresh()} />
+                  : <Avatar user={user} size={72} />}
+                {isSelf && (
                   <Link className="button secondary" to="/settings">
                     <Pencil size={15} /> Edit
                   </Link>
